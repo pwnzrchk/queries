@@ -11,9 +11,11 @@ FetchContent_MakeAvailable(googletest)
 
 include(GoogleTest)
 
-foreach(object IN ITEMS vector setwrap avl_tree btree)
+foreach(object IN ITEMS vector setwrap avl_tree btree parser)
     add_executable(${object}_tests ${object}_tests.cpp)
-    if(NOT object STREQUAL "btree")
+    if(object STREQUAL "parser")
+        target_sources(${object}_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/application.cpp")
+    elseif(NOT object STREQUAL "btree")
         target_sources(${object}_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/${object}.cpp")
     endif()
     set_target_properties(${object}_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
