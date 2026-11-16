@@ -29,10 +29,11 @@ struct StructT {
 class Application {
 private:
     StructT structure_;
+
 public:
     void run(std::istream& input);
 };
 
-}
+} // namespace utils
 
 #endif //APPLICATION_HPP_
