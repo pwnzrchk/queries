@@ -20,8 +20,9 @@ option(BUILD_TREE_APP "Build the tree CLI" ON)
 
 if(BUILD_TREE_APP)
     add_executable(tree_app
-        src/vector.cpp
+        src/application.cpp
         src/main.cpp
+        src/vector.cpp
         src/setwrap.cpp
         src/avl_tree.cpp
     )
