@@ -1,4 +1,4 @@
-#include "vector.hpp"
+#include "../include/structures/vector.hpp"
 
 #include <gtest/gtest.h>
 

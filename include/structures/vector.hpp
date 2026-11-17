@@ -1,25 +1,25 @@
-#ifndef VECTOR_HPP_
-#define VECTOR_HPP_
+#pragma once
 
 #include <vector>
 #include <print>
 #include <format>
+#include <optional>
 
-namespace vector {
+namespace query {
 
 class Vector {
 private:
-    std::vector<int> vector;
+    std::vector<int> vector_;
+
 public:
-    void insert(const int& x);
+    void insert(const int key);
+    unsigned query(const int& l,
+                   const int& r) const;
+    std::optional<int> min_i(const unsigned& ind) const;
+    unsigned count_less_than_elem(const int& elem) const;
 
-    int query(const int& l, const int& r) const;
-    std::optional<int> min_i(const int& ind) const;
-    int n_less_than_x(const int& x) const;
-
-    void print()  { std::println("{}", vector); };
+    void print() { std::println("{}", vector_); };
 };
 
-} //vector
+} //query
 
-#endif //VECTOR_HPP_

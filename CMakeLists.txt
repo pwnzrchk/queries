@@ -19,6 +19,7 @@ target_include_directories(tree INTERFACE include)
 add_executable(tree_app
     src/vector.cpp
     src/main.cpp
+    src/setwrap.cpp
 )
 
 target_link_libraries(tree_app PRIVATE tree)
