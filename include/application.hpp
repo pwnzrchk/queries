@@ -32,22 +32,24 @@ using Commands = std::variant<Insert, Query, MinI, NumberLess>;
 
 namespace detail {
 
-std::optional<std::vector<Commands>>
-parse(std::istream& input, std::string* error);
+std::optional<std::vector<Commands>> parse(std::istream& input,
+                                           std::string* error);
 
 }
 
-template<typename StructT>
-class Application {
+template <typename StructT> class Application {
 private:
     StructT structure_;
     std::vector<std::optional<int>> answers_;
+
 public:
     void print_answers() const {
         std::string output;
         for (const auto answer : answers_) {
-            if (answer) output += std::to_string(*answer);
-            else output += "ERROR";
+            if (answer)
+                output += std::to_string(*answer);
+            else
+                output += "ERROR";
             output += '\n';
         }
         std::cout << output;
@@ -55,26 +57,24 @@ public:
     void run(std::istream& input) {
         std::string message;
         const auto commands = detail::parse(input, &message);
-        
+
         if (!commands) {
             std::cerr << message;
             return;
         }
 
         const auto choose = [&]<typename T>(const T& command) {
-                if constexpr (std::is_same_v<T, Insert>) {
-                    structure_.insert(command.x);
-                } else if constexpr (std::is_same_v<T, Query>) {
-                    answers_.push_back(static_cast<int>(structure_.query(command.l, command.r)));
-                } else if constexpr (std::is_same_v<T, MinI>) {
-                    answers_.push_back(structure_.min_i(command.i));
-                } else if constexpr (std::is_same_v<T, NumberLess>) {
-                    answers_.push_back(static_cast<int>(structure_.count_less_than_elem(command.x)));
-                }
+            if constexpr (std::is_same_v<T, Insert>)
+                structure_.insert(command.x);
+            else if constexpr (std::is_same_v<T, Query>)
+                answers_.push_back(static_cast<int>(structure_.query(command.l, command.r)));
+            else if constexpr (std::is_same_v<T, MinI>)
+                answers_.push_back(structure_.min_i(command.i));
+            else if constexpr (std::is_same_v<T, NumberLess>)
+                answers_.push_back(static_cast<int>(structure_.count_less_than_elem(command.x)));
         };
-        for (const auto& token : *commands) {
+        for (const auto& token : *commands)
             std::visit(choose, token);
-        }
         print_answers();
     };
 };

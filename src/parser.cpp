@@ -64,4 +64,4 @@ std::optional<std::vector<Commands>> parse(std::istream& input,
     }
 };
 
-} //utils::detail
+} // namespace utils::detail
