@@ -2,90 +2,132 @@
 
 #include <gtest/gtest.h>
 
-#include <iostream>
 #include <limits>
 #include <sstream>
 #include <string>
 #include <utility>
+#include <variant>
 
 namespace {
-
-std::string run_application(std::istream& input) {
-    utils::Application application;
-    std::ostringstream errors;
-    auto* previous_buffer = std::cerr.rdbuf(errors.rdbuf());
-
-    application.run(input);
-
-    std::cerr.rdbuf(previous_buffer);
-    return errors.str();
-}
 
 TEST(ParserTest, AcceptsAllCommandKinds) {
     //Assign
     std::istringstream input{"k -8 q -10 10 m 1 n 5"};
+    std::string error;
 
     //Act
-    const std::string error = run_application(input);
+    const auto commands = utils::detail::parse(input, &error);
 
     //Assert
+    ASSERT_TRUE(commands.has_value()) << error;
+    ASSERT_EQ(commands->size(), 4u);
     EXPECT_TRUE(error.empty());
+
+    const auto* insert = std::get_if<utils::Insert>(&(*commands)[0]);
+    ASSERT_NE(insert, nullptr);
+    EXPECT_EQ(insert->x, -8);
+
+    const auto* query = std::get_if<utils::Query>(&(*commands)[1]);
+    ASSERT_NE(query, nullptr);
+    EXPECT_EQ(query->l, -10);
+    EXPECT_EQ(query->r, 10);
+
+    const auto* min_i = std::get_if<utils::MinI>(&(*commands)[2]);
+    ASSERT_NE(min_i, nullptr);
+    EXPECT_EQ(min_i->i, 1);
+
+    const auto* number_less = std::get_if<utils::NumberLess>(&(*commands)[3]);
+    ASSERT_NE(number_less, nullptr);
+    EXPECT_EQ(number_less->x, 5);
 }
 
 TEST(ParserTest, AcceptsEmptyInput) {
     //Assign
     std::istringstream input{""};
+    std::string error = "previous error";
 
     //Act
-    const std::string error = run_application(input);
+    const auto commands = utils::detail::parse(input, &error);
 
     //Assert
+    ASSERT_TRUE(commands.has_value()) << error;
+    EXPECT_TRUE(commands->empty());
     EXPECT_TRUE(error.empty());
 }
 
 TEST(ParserTest, AcceptsWhitespaceOnlyInput) {
     //Assign
     std::istringstream input{" \t\n "};
+    std::string error;
 
     //Act
-    const std::string error = run_application(input);
+    const auto commands = utils::detail::parse(input, &error);
 
     //Assert
+    ASSERT_TRUE(commands.has_value()) << error;
+    EXPECT_TRUE(commands->empty());
     EXPECT_TRUE(error.empty());
 }
 
 TEST(ParserTest, AcceptsTrailingWhitespace) {
     //Assign
     std::istringstream input{"k 8 \t\n "};
+    std::string error;
 
     //Act
-    const std::string error = run_application(input);
+    const auto commands = utils::detail::parse(input, &error);
 
     //Assert
+    ASSERT_TRUE(commands.has_value()) << error;
+    ASSERT_EQ(commands->size(), 1u);
     EXPECT_TRUE(error.empty());
+
+    const auto* insert = std::get_if<utils::Insert>(&commands->front());
+    ASSERT_NE(insert, nullptr);
+    EXPECT_EQ(insert->x, 8);
 }
 
 TEST(ParserTest, AcceptsExtremeIntegerKeys) {
     //Assign
-    const std::string smallest = std::to_string(std::numeric_limits<int>::min());
-    const std::string largest = std::to_string(std::numeric_limits<int>::max());
-    std::istringstream input{"k " + smallest + " q " + smallest + " " + largest + " n " + largest};
+    const int smallest = std::numeric_limits<int>::min();
+    const int largest = std::numeric_limits<int>::max();
+    const std::string left = std::to_string(smallest);
+    const std::string right = std::to_string(largest);
+    std::istringstream input{"k " + left + " q " + left + " " + right + " n " + right};
+    std::string error;
 
     //Act
-    const std::string error = run_application(input);
+    const auto commands = utils::detail::parse(input, &error);
 
     //Assert
+    ASSERT_TRUE(commands.has_value()) << error;
+    ASSERT_EQ(commands->size(), 3u);
     EXPECT_TRUE(error.empty());
+
+    const auto* insert = std::get_if<utils::Insert>(&(*commands)[0]);
+    ASSERT_NE(insert, nullptr);
+    EXPECT_EQ(insert->x, smallest);
+
+    const auto* query = std::get_if<utils::Query>(&(*commands)[1]);
+    ASSERT_NE(query, nullptr);
+    EXPECT_EQ(query->l, smallest);
+    EXPECT_EQ(query->r, largest);
+
+    const auto* number_less = std::get_if<utils::NumberLess>(&(*commands)[2]);
+    ASSERT_NE(number_less, nullptr);
+    EXPECT_EQ(number_less->x, largest);
 }
 
 TEST(ParserTest, RejectsUnknownCommand) {
     //Assign
     std::istringstream input{"k 8 z 1"};
+    std::string error;
 
     //Act
-    const std::string error = run_application(input);
+    const auto commands = utils::detail::parse(input, &error);
 
     //Assert
+    EXPECT_FALSE(commands.has_value());
     EXPECT_EQ(error, "incorrect argument\n");
 }
 
@@ -105,11 +147,13 @@ TEST(ParserTest, RejectsMissingArguments) {
         SCOPED_TRACE(text);
         //Assign
         std::istringstream input{text};
+        std::string error;
 
         //Act
-        const std::string error = run_application(input);
+        const auto commands = utils::detail::parse(input, &error);
 
         //Assert
+        EXPECT_FALSE(commands.has_value());
         EXPECT_EQ(error, expected);
     }
 }
@@ -128,11 +172,13 @@ TEST(ParserTest, RejectsNonIntegerArguments) {
         SCOPED_TRACE(text);
         //Assign
         std::istringstream input{text};
+        std::string error;
 
         //Act
-        const std::string error = run_application(input);
+        const auto commands = utils::detail::parse(input, &error);
 
         //Assert
+        EXPECT_FALSE(commands.has_value());
         EXPECT_EQ(error, expected);
     }
 }
@@ -148,11 +194,13 @@ TEST(ParserTest, RejectsOutOfRangeIntegers) {
         SCOPED_TRACE(value);
         //Assign
         std::istringstream input{"k " + value};
+        std::string error;
 
         //Act
-        const std::string error = run_application(input);
+        const auto commands = utils::detail::parse(input, &error);
 
         //Assert
+        EXPECT_FALSE(commands.has_value());
         EXPECT_EQ(error, "invalid argument after k\n");
     }
 }
@@ -161,11 +209,13 @@ TEST(ParserTest, RejectsInitiallyFailedStream) {
     //Assign
     std::istringstream input{"k 8"};
     input.setstate(std::ios::failbit);
+    std::string error = "previous error";
 
     //Act
-    const std::string error = run_application(input);
+    const auto commands = utils::detail::parse(input, &error);
 
     //Assert
+    EXPECT_FALSE(commands.has_value());
     EXPECT_EQ(error, "invalid input stream\n");
 }
 
