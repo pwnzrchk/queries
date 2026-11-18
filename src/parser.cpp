@@ -1,17 +1,13 @@
 #include "application.hpp"
 
-#include <variant>
 #include <istream>
 #include <vector>
 #include <optional>
 #include <iostream>
 #include <sstream>
 
-using Commands = std::variant<utils::Insert, utils::Query, utils::MinI, utils::NumberLess>;
+namespace utils::detail {
 
-namespace utils {
-
-namespace {
 std::optional<std::vector<Commands>> parse(std::istream& input,
                                            std::string* error) {
     if (error)
@@ -67,16 +63,5 @@ std::optional<std::vector<Commands>> parse(std::istream& input,
         }
     }
 };
-} //namespace
 
-void Application::run(std::istream& input) {
-    std::string message;
-    const auto commands = parse(input, &message);
-
-    if (!commands) {
-        std::cerr << message;
-        return;
-    }
-};
-
-} // namespace utils
+} //utils::detail
