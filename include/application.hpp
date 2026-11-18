@@ -41,8 +41,17 @@ template<typename StructT>
 class Application {
 private:
     StructT structure_;
-    std::vector<int> answers_;
+    std::vector<std::optional<int>> answers_;
 public:
+    void print_answers() const {
+        std::string output;
+        for (const auto answer : answers_) {
+            if (answer) output += std::to_string(*answer);
+            else output += "ERROR";
+            output += '\n';
+        }
+        std::cout << output;
+    }
     void run(std::istream& input) {
         std::string message;
         const auto commands = detail::parse(input, &message);
@@ -52,26 +61,22 @@ public:
             return;
         }
 
-        #if 0
         const auto choose = [&]<typename T>(const T& command) {
                 if constexpr (std::is_same_v<T, Insert>) {
                     structure_.insert(command.x);
                 } else if constexpr (std::is_same_v<T, Query>) {
-                    structure_.query(command.l, command.r);
-                    ++answers_;
+                    answers_.push_back(static_cast<int>(structure_.query(command.l, command.r)));
                 } else if constexpr (std::is_same_v<T, MinI>) {
-                    structure_.min_i(command.i);
-                    ++answers_;
+                    answers_.push_back(structure_.min_i(command.i));
                 } else if constexpr (std::is_same_v<T, NumberLess>) {
-                    ++answers_;
-                    structure_.number_less_than_elem(command.x);
+                    answers_.push_back(static_cast<int>(structure_.count_less_than_elem(command.x)));
                 }
         };
         for (const auto& token : *commands) {
             std::visit(choose, token);
         }
-        #endif
-};
+        print_answers();
+    };
 };
 
 } // namespace utils
