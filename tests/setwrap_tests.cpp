@@ -1,4 +1,4 @@
-#include "../include/structures/setwrap.hpp"
+#include "structures/setwrap.hpp"
 
 #include <gtest/gtest.h>
 

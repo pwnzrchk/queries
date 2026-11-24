@@ -1,4 +1,4 @@
-#include "../include/structures/vector.hpp"
+#include "structures/vector.hpp"
 
 #include <algorithm>
 
