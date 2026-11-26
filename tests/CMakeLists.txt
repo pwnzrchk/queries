@@ -11,7 +11,7 @@ FetchContent_MakeAvailable(googletest)
 
 include(GoogleTest)
 
-foreach(object IN ITEMS vector setwrap)
+foreach(object IN ITEMS vector setwrap avl_tree)
     add_executable(${object}_tests ${object}_tests.cpp "${PROJECT_SOURCE_DIR}/src/${object}.cpp")
     set_target_properties(${object}_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 

@@ -17,12 +17,16 @@ TEST(SetWrapperTest,
 }
 
 TEST(SetWrapperTest, InsertKeepsKeysSortedAndUnique) {
+    //Assign
     query::SetWrapper values;
+
+    //Act
     values.insert(5);
     values.insert(-1);
     values.insert(3);
     values.insert(5);
 
+    //Assert
     EXPECT_EQ(values.min_i(1u), std::optional<int>{-1});
     EXPECT_EQ(values.min_i(2u), std::optional<int>{3});
     EXPECT_EQ(values.min_i(3u), std::optional<int>{5});
@@ -45,11 +49,13 @@ TEST(SetWrapperTest, QueryExcludesLeftAndIncludesRight) {
 }
 
 TEST(SetWrapperTest, QueryHandlesMissingAndInvalidBounds) {
+    //Assign
     query::SetWrapper values;
     values.insert(2);
     values.insert(5);
     values.insert(8);
 
+    //Assert
     EXPECT_EQ(values.query(3, 7), 1u);
     EXPECT_EQ(values.query(-5, 1), 0u);
     EXPECT_EQ(values.query(9, 12), 0u);
@@ -59,9 +65,11 @@ TEST(SetWrapperTest, QueryHandlesMissingAndInvalidBounds) {
 }
 
 TEST(SetWrapperTest, MinIRejectsInvalidIndices) {
+    //Assign
     query::SetWrapper values;
     values.insert(5);
 
+    //Assert
     EXPECT_EQ(values.min_i(0u), std::nullopt);
     EXPECT_EQ(values.min_i(1u), std::optional<int>{5});
     EXPECT_EQ(values.min_i(2u), std::nullopt);
@@ -69,11 +77,13 @@ TEST(SetWrapperTest, MinIRejectsInvalidIndices) {
 }
 
 TEST(SetWrapperTest, CountLessThanElemCountsOnlySmallerKeys) {
+    //Assign
     query::SetWrapper values;
     values.insert(3);
     values.insert(5);
     values.insert(8);
 
+    //Assert
     EXPECT_EQ(values.count_less_than_elem(2), 0u);
     EXPECT_EQ(values.count_less_than_elem(3), 0u);
     EXPECT_EQ(values.count_less_than_elem(4), 1u);
@@ -83,13 +93,17 @@ TEST(SetWrapperTest, CountLessThanElemCountsOnlySmallerKeys) {
 }
 
 TEST(SetWrapperTest, HandlesExtremeIntegerKeys) {
+    //Assign
     query::SetWrapper values;
     const int smallest = std::numeric_limits<int>::min();
     const int largest = std::numeric_limits<int>::max();
+
+    //Act
     values.insert(largest);
     values.insert(smallest);
     values.insert(0);
 
+    //Assert
     EXPECT_EQ(values.query(smallest, largest), 2u);
     EXPECT_EQ(values.count_less_than_elem(smallest), 0u);
     EXPECT_EQ(values.count_less_than_elem(largest), 2u);
