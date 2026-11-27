@@ -4,6 +4,7 @@
 #include <optional>
 #include <array>
 #include <memory>
+#include <vector>
 
 namespace query {
 
@@ -17,7 +18,30 @@ private:
         std::array<std::unique_ptr<Node>, T + 1> kids_{};
     };
 
+    struct Split {
+        int promoted_key;
+        std::unique_ptr<Node> right;
+    };
+
     std::unique_ptr<Node> root_;
+
+    using PathEntry = std::pair<Node*, std::size_t>;
+    std::pair<Node*, std::vector<PathEntry>> find_leaf_for_insert(int key) {
+        auto current_node = root_.get();
+        std::vector<PathEntry> path;
+        while (true) {
+            auto begin = current_node->keys_.begin();
+            auto end = begin + current_node->key_count_;
+            auto pos = std::lower_bound(begin, end, key);
+            
+            if (pos != end && *pos == key) return {};
+            if (current_node->kids_[0] == nullptr) break;
+
+            path.emplace_back(current_node, pos - begin);
+            current_node = current_node->kids_[pos - begin].get();
+        }
+        return {current_node, std::move(path)};
+    }
 
     void insert_into_nonfull_leaf(Node& node,
                                   const int& key) {
@@ -33,6 +57,53 @@ private:
         ++node.key_count_;
     }
 
+    Split split_full_leaf(Node& node,int key) {
+        auto begin = node.keys_.begin();
+        auto end = begin + T;
+        auto pos = std::lower_bound(begin, end, key);
+
+        std::array<int, T + 1> merged{};
+
+        auto merged_begin = merged.begin();
+        auto merged_end = merged.end();
+
+        auto dest_copy = std::copy(begin, pos, merged_begin);
+        *dest_copy = key;
+        std::copy(pos, end, dest_copy + 1);
+        
+        auto mid = T/2;
+        auto middle = merged_begin + mid;
+        std::copy(merged_begin, middle, node.keys_.begin());
+        node.key_count_ = mid;
+
+        auto right = std::make_unique<Node>();
+        std::copy(middle + 1, merged_end, right->keys_.begin());
+        right->key_count_ = T - mid;
+
+        return {*middle, std::move(right)};
+    }
+
+    void grow_root(Split& split) {
+        auto new_root = std::make_unique<Node>();
+        insert_into_nonfull_leaf(*new_root, split.promoted_key);
+        new_root->kids_[0] = std::move(root_);
+        new_root->kids_[1] = std::move(split.right);
+        root_ = std::move(new_root);
+    }
+
+    void insert_split_into_parent(Node& parent, std::size_t i, Split& split) {
+        auto begin_keys = parent.keys_.begin();
+        auto end_keys = begin_keys + parent.key_count_;
+        auto begin_kids = parent.kids_.begin();
+        auto end_kids = begin_kids + parent.key_count_ + 1; 
+        std::move_backward(begin_keys + i , end_keys, end_keys + 1);
+        parent.keys_[i] = split.promoted_key;
+        std::move_backward(begin_kids + i + 1, end_kids, end_kids + 1);
+        parent.kids_[i + 1] = std::move(split.right);
+        ++parent.key_count_;
+    }
+
+
 public:
     void insert(const int key) {
         if (!root_) {
@@ -42,10 +113,23 @@ public:
             return;
         }
 
-        const auto current_key_count = root_->key_count_;
+        auto [current_node, path] = find_leaf_for_insert(key);
+        if (!current_node) return;
+
+        const auto current_key_count = current_node->key_count_;
         if (current_key_count < T) {
-            insert_into_nonfull_leaf(*root_, key);
+            insert_into_nonfull_leaf(*current_node, key);
         } else {
+            auto split = split_full_leaf(*current_node, key);
+            if (path.empty()) {
+                grow_root(split);
+            } else {
+                auto [parent, i] = path.back();
+                if (parent->key_count_ < T) {
+                    insert_split_into_parent(*parent, i, split);
+                } else {
+                }
+            }
         }
     }
     unsigned query(const int& l,
