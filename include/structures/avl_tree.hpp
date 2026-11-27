@@ -47,10 +47,10 @@ private:
     int get_balance(const AVLnode* node) const;
 
     std::unique_ptr<AVLnode> RotateRight(std::unique_ptr<AVLnode> node);
-    std::unique_ptr<AVLnode> RotateLeft(std::unique_ptr<AVLnode> node);
+    std::unique_ptr<AVLnode> RotateLeft (std::unique_ptr<AVLnode> node);
 
-    std::unique_ptr<AVLnode> rebalance(std::unique_ptr<AVLnode> node);
-    std::unique_ptr<AVLnode> insert(std::unique_ptr<AVLnode> root, int key);
+    std::unique_ptr<AVLnode> rebalance (std::unique_ptr<AVLnode> node);
+    std::unique_ptr<AVLnode> insert    (std::unique_ptr<AVLnode>& root, int key);
     std::unique_ptr<AVLnode> delete_key(std::unique_ptr<AVLnode> root, int key);
 
     const std::unique_ptr<AVLnode>& min_value_node(const std::unique_ptr<AVLnode>& root) const;

@@ -1,6 +1,7 @@
 #include "structures/avl_tree.hpp"
 #include <climits>
 #include <iostream>
+#include <assert.h>
 #include <optional>
 
 namespace query {
@@ -77,6 +78,7 @@ int AVLtree::get_balance(const AVLnode* node) const {
 std::unique_ptr<AVLtree::AVLnode> AVLtree::RotateRight(std::unique_ptr<AVLnode> node) {
     if (node == nullptr)
         return nullptr;
+    assert(node->left_);
 
     auto new_root    = std::move(node->left_); //TODO - chech if nullptr needed (?)
     node->left_      = std::move(new_root->right_);
@@ -94,6 +96,7 @@ std::unique_ptr<AVLtree::AVLnode> AVLtree::RotateRight(std::unique_ptr<AVLnode> 
 std::unique_ptr<AVLtree::AVLnode> AVLtree::RotateLeft(std::unique_ptr<AVLnode> node) {
     if (node == nullptr)
         return nullptr;
+    assert(node->right_);
 
     auto new_root   = std::move(node->right_);
     node->right_    = std::move(new_root->left_);
@@ -129,15 +132,15 @@ std::unique_ptr<AVLtree::AVLnode> AVLtree::rebalance(std::unique_ptr<AVLnode> no
     return node;
 }
 
-std::unique_ptr<AVLtree::AVLnode> AVLtree::insert(std::unique_ptr<AVLnode> root,
+std::unique_ptr<AVLtree::AVLnode> AVLtree::insert(std::unique_ptr<AVLnode>& root,
                                                   int key) {
     if (root == nullptr)
         return std::make_unique<AVLnode>(key);
 
     if (key < root.get()->key_)
-        root.get()->left_ = insert(std::move(root->left_), key);
+        root.get()->left_ = insert(root->left_, key);
     else if (key > root.get()->key_)
-        root.get()->right_ = insert(std::move(root->right_), key);
+        root.get()->right_ = insert(root->right_, key);
 
     root->height_ = std::max(height(root->left_.get()), height(root->right_.get())) + 1;
     root->subtree_size_ = size(root->left_.get()) + size(root->right_.get()) + 1;
@@ -157,7 +160,6 @@ std::unique_ptr<AVLtree::AVLnode> AVLtree::delete_key(std::unique_ptr<AVLnode> r
     if (root == nullptr)
         return nullptr;
 
-
     if (key < root->key_)
         root->left_ = delete_key(std::move(root->left_), key);
     else if (key > root->key_)
@@ -171,7 +173,7 @@ std::unique_ptr<AVLtree::AVLnode> AVLtree::delete_key(std::unique_ptr<AVLnode> r
         const auto& successor = min_value_node(root->right_);
         const int successor_key = successor->key_;
 
-        root->key_ = successor_key;
+        root->key_   = successor_key;
         root->right_ = delete_key(std::move(root->right_), successor_key);
     }
 
@@ -179,7 +181,7 @@ std::unique_ptr<AVLtree::AVLnode> AVLtree::delete_key(std::unique_ptr<AVLnode> r
         return nullptr;
 
     root->subtree_size_ = size(root->left_.get()) + size(root->right_.get()) + 1;
-    root->height_ = std::max(height(root->left_.get()), height(root->right_.get())) + 1;
+    root->height_       = std::max(height(root->left_.get()), height(root->right_.get())) + 1;
     return rebalance(std::move(root));
 }
 
@@ -198,7 +200,7 @@ bool AVLtree::search(const AVLnode* root,
 
 
 void AVLtree::insert(int key) {
-    root_ = insert(std::move(root_), key);
+    root_ = insert(root_, key);
     if (root_ == nullptr)
         //TODO - how to handle errors?
 
@@ -221,7 +223,7 @@ std::optional<int> AVLtree::min_i(const unsigned& ind) const {
             current = current->left_.get();
             continue;
         }
-        if (elems < pos) {
+        if(elems < pos) {
             pos -= elems;
             current = current->right_.get();
             continue;
