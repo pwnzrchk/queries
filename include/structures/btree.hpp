@@ -103,6 +103,38 @@ private:
         ++parent.key_count_;
     }
 
+    Split split_full_internal(Node& parent, std::size_t i, Split& child_split) {
+        std::array<int, T + 1> merged_keys{};
+        std::array<std::unique_ptr<Node>, T + 2> merged_kids{};
+        
+        auto keys_end = std::copy(parent.keys_.begin(), parent.keys_.end(),
+                                  merged_keys.begin());
+        auto key_pos = merged_keys.begin() + i;
+        std::move_backward(key_pos, keys_end, keys_end + 1);
+        *key_pos = child_split.promoted_key;
+        
+        auto kids_end = std::move(parent.kids_.begin(), parent.kids_.end(),
+                                  merged_kids.begin());
+        auto kid_pos = merged_kids.begin() + i + 1;
+        std::move_backward(kid_pos, kids_end, kids_end + 1);
+        *kid_pos = std::move(child_split.right); 
+
+        auto right = std::make_unique<Node>();
+        auto mid = T/2;
+        auto kids_middle = merged_kids.begin() + mid + 1;
+        std::move(merged_kids.begin(), kids_middle, parent.kids_.begin());
+        std::move(kids_middle, merged_kids.end(), right->kids_.begin());
+
+        auto keys_middle = merged_keys.begin() + mid;
+        std::copy(merged_keys.begin(), keys_middle, parent.keys_.begin());
+        std::copy(keys_middle + 1, merged_keys.end(), right->keys_.begin());
+        
+        right->key_count_ = T - mid;
+        parent.key_count_ = mid;
+
+        return {*keys_middle, std::move(right)};
+    }
+
 
 public:
     void insert(const int key) {
@@ -119,17 +151,20 @@ public:
         const auto current_key_count = current_node->key_count_;
         if (current_key_count < T) {
             insert_into_nonfull_leaf(*current_node, key);
+            return;
         } else {
             auto split = split_full_leaf(*current_node, key);
-            if (path.empty()) {
-                grow_root(split);
-            } else {
+            while (!path.empty()) {
                 auto [parent, i] = path.back();
+                path.pop_back();
                 if (parent->key_count_ < T) {
                     insert_split_into_parent(*parent, i, split);
+                    return;
                 } else {
+                    split = split_full_internal(*parent, i, split);
                 }
             }
+            grow_root(split);
         }
     }
     unsigned query(const int& l,
