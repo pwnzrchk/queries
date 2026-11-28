@@ -135,6 +135,23 @@ private:
         return {*keys_middle, std::move(right)};
     }
 
+    static unsigned count_in_range(const Node& node, int l, int r) {
+        const auto begin = node.keys_.begin();
+        const auto end = begin + node.key_count_;
+        const auto first = std::upper_bound(begin, end, l);
+        const auto last = std::upper_bound(first, end, r);
+        auto count = static_cast<unsigned>(last - first);
+    
+        if (!node.kids_[0])
+            return count;
+    
+        const auto last_child = last - begin;
+        for (auto i = first - begin; i <= last_child; ++i)
+            count += count_in_range(*node.kids_[i], l, r);
+    
+        return count;
+    }
+
 
 public:
     void insert(const int key) {
@@ -168,7 +185,10 @@ public:
         }
     }
     unsigned query(const int& l,
-                   const int& r) const;
+                   const int& r) const {
+        if (!root_ || l >= r) return 0;
+        return count_in_range(*root_, l, r);
+    }
     std::optional<int> min_i(const unsigned& ind) const;
     unsigned count_less_than_elem(const int& elem) const;
 };
