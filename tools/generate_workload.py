@@ -4,7 +4,7 @@ import argparse
 from array import array
 from pathlib import Path
 from random import Random
-from typing import TextIO
+from typing import Optional, TextIO
 
 
 def write_insert_commands(
@@ -22,12 +22,21 @@ def write_insert_commands(
 
 
 def write_query(
-    output: TextIO, size: int, key_limit: int, query_type: str, rng: Random
+    output: TextIO,
+    size: int,
+    key_limit: int,
+    query_type: str,
+    rng: Random,
+    range_width: Optional[int],
 ) -> None:
     kind = rng.choice(("q", "m", "n")) if query_type == "mixed" else query_type
     if kind == "q":
-        left = rng.randint(0, key_limit)
-        right = rng.randint(left + 1, key_limit + 1)
+        if range_width is None:
+            left = rng.randint(0, key_limit)
+            right = rng.randint(left + 1, key_limit + 1)
+        else:
+            left = rng.randint(0, key_limit - range_width)
+            right = left + range_width
         output.write(f"q {left} {right}\n")
     elif kind == "m":
         index = rng.randint(1, size)
@@ -51,7 +60,7 @@ def write_workload(output: TextIO, args: argparse.Namespace) -> None:
             output.write(f"k {extra_keys.pop()}\n")
             size += 1
         else:
-            write_query(output, size, key_limit, args.query_type, rng)
+            write_query(output, size, key_limit, args.query_type, rng, args.range_width)
             queries_left -= 1
 
 
@@ -71,6 +80,8 @@ def main() -> None:
                         help="Number of queries, from 0 to 10000000 (default: 0).")
     parser.add_argument("--query-type", choices=("q", "m", "n", "mixed"),
                         default="mixed", help="Query kind (default: mixed).")
+    parser.add_argument("--range-width", type=int,
+                        help="Fixed width of q intervals (default: random).")
     parser.add_argument("--output", type=Path, required=True,
                         help="Output file path; the file must not already exist.")
     args = parser.parse_args()
@@ -79,17 +90,19 @@ def main() -> None:
         parser.error("--size must be between 1 and 10000000")
     if args.extra_inserts < 0:
         parser.error("--extra-inserts must be non-negative")
-    if args.size + args.extra_inserts >= 2**31 - 1:
+    total_inserts = args.size + args.extra_inserts
+    if total_inserts >= 2**31 - 1:
         parser.error("--size plus --extra-inserts must be at most 2147483646")
     if not 0 <= args.queries <= 10_000_000:
         parser.error("--queries must be between 0 and 10000000")
+    if args.range_width is not None and not 1 <= args.range_width <= total_inserts:
+        parser.error(f"--range-width must be between 1 and {total_inserts}")
     if args.output.exists():
         parser.error(f"output file already exists: {args.output}")
 
     with args.output.open("x", encoding="utf-8") as output:
         write_workload(output, args)
 
-    total_inserts = args.size + args.extra_inserts
     print(f"Wrote {total_inserts} insert commands and {args.queries} queries to {args.output}")
 
 
