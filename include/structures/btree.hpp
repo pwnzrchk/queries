@@ -16,7 +16,6 @@ private:
                   "BTree minimum degree must be >= 2");
 
 
-
     struct Node {
         std::size_t key_count_{};
         std::array<int, T> keys_{};
@@ -65,10 +64,9 @@ private:
     static void update_size(Node& node) {
         node.subtree_size_ = node.key_count_;
 
-        for(std::size_t i = 0; i <= node.key_count_; ++i) {
-            if(node.kids_[i] != nullptr)
+        for (std::size_t i = 0; i <= node.key_count_; ++i)
+            if (node.kids_[i] != nullptr)
                 node.subtree_size_ += node.kids_[i]->subtree_size_;
-        }
     }
 
     static void insert_into_nonfull_leaf(Node& node,
@@ -84,14 +82,15 @@ private:
         node.subtree_size_ += 1;
     }
 
-    static std::size_t rank_in_subtree(const Node* current, int elem, bool include_equal) {
+    static std::size_t rank_in_subtree(const Node* current,
+                                       int elem,
+                                       bool include_equal) {
         std::size_t rank = 0;
 
         while (current != nullptr) {
             std::size_t slot = 0;
             while (slot < current->key_count_ &&
-                   (current->keys_[slot] < elem ||
-                    (include_equal && current->keys_[slot] == elem))) {
+                   (current->keys_[slot] < elem || (include_equal && current->keys_[slot] == elem))) {
                 rank += 1;
                 const auto& left_child = current->kids_[slot];
                 if (left_child != nullptr)
@@ -155,7 +154,8 @@ private:
     }
 
     // TODO - Is this function "replace" ctor?
-    void grow_root(Split& split, std::unique_ptr<Node> new_root) {
+    void grow_root(Split& split,
+                   std::unique_ptr<Node> new_root) {
         new_root->keys_[0] = split.promoted_key;
         new_root->key_count_ = 1;
         new_root->kids_[0] = std::move(root_);
@@ -220,7 +220,7 @@ private:
     }
 
     std::size_t size(const Node* node) const {
-        if(node == nullptr)
+        if (node == nullptr)
             return 0;
 
         return node->subtree_size_;
@@ -285,7 +285,7 @@ public:
     // TODO
     std::optional<int> min_i(const unsigned& ind) const {
         auto current = root_.get();
-        if(ind == 0 || current == nullptr)
+        if (ind == 0 || current == nullptr)
             return std::nullopt;
 
         std::size_t pos = ind;
@@ -294,17 +294,17 @@ public:
             std::size_t i = 0;
             std::size_t elems = size(current->kids_[i].get());
 
-            while(elems + 1 < pos && i < current->key_count_) {
+            while (elems + 1 < pos && i < current->key_count_) {
                 pos -= elems + 1;
                 i += 1;
                 elems = size(current->kids_[i].get());
             }
 
-            if(i < current->key_count_ && elems + 1 == pos)
+            if (i < current->key_count_ && elems + 1 == pos)
                 return current->keys_[i];
 
             current = current->kids_[i].get();
-        } while(current != nullptr);
+        } while (current != nullptr);
 
         return std::nullopt;
     }
