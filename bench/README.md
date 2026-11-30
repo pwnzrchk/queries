@@ -1,10 +1,9 @@
 # Benchmarks
 
-The suite compares four implementations at 10,000, 100,000, 500,000,
-1 million, 2 million and 3 million initial keys. Each plot shows build time per
-insertion on the left and time per query or mixed operation on the right.
-Lines show medians and shaded bands show the interquartile range across six
-runs per point. Both axes are logarithmic.
+The suite compares a sorted vector, `std::set`, an AVL tree and a B-tree on
+10,000 to 3 million initial keys. Each plot shows build time per key on the left
+and time per operation on the right. Lines show medians across six runs. Shaded
+bands cover the middle 50% of runs. Both axes are logarithmic.
 
 [Raw measurements (960 runs)](results/measurements.csv)
 
@@ -12,39 +11,35 @@ runs per point. Both axes are logarithmic.
 
 | Group | Command stream | Plots |
 | --- | --- | --- |
-| Insertion order | Consecutive keys inserted in three orders, followed by 1,000 range queries of width 10. Each size and seed uses the same queries across the three orders. | [Ascending](results/q-ascending-narrow.png) · [Descending](results/q-descending-narrow.png) · [Random](results/q-random-narrow.png) |
-| Reads | Random-order insertion, followed by 1,000 queries of one kind. The wide range spans half the set. | [Count below a key](results/n-random.png) · [Find the i-th key](results/m-random.png) · [Count in a wide range](results/q-random-wide.png) |
-| Mixed | Random-order construction, followed by 1,000 operations. New unique keys are inserted among a random mix of `n`, `m` and `q` queries. The `q` ranges have width 10. | [1% inserts](results/mixed-random-01.png) · [10% inserts](results/mixed-random-10.png) · [50% inserts](results/mixed-random-50.png) |
+| Insertion order | Insert consecutive keys in three orders, then run the same 1,000 range queries of width 10. | [Ascending](results/q-ascending-narrow.png) · [Descending](results/q-descending-narrow.png) · [Random](results/q-random-narrow.png) |
+| Reads | After random insertion, run 1,000 queries of one kind. Wide ranges cover half the set. | [Count below a key](results/n-random.png) · [Find the i-th key](results/m-random.png) · [Count in a wide range](results/q-random-wide.png) |
+| Mixed | After random insertion, run 1,000 operations mixing new keys with `n`, `m` and `q` queries. Ranges have width 10. | [1% inserts](results/mixed-random-01.png) · [10% inserts](results/mixed-random-10.png) · [50% inserts](results/mixed-random-50.png) |
 
-The sorted vector was measured through 100,000 keys for random and descending
-construction and through 3 million for ascending construction. The
-`std::set` wrapper was measured through 100,000 for the standalone reads and
-mixed groups and through 3 million for narrow ranges. These limits apply to the
-entire command stream, so both panels end at the same size for each
-implementation.
+Above 100,000 keys, the suite includes the vector only for ascending insertion
+and `std::set` only for the narrow-range workload. Both trees run at every size.
 
-## Results
+## Complexity and measured cost
 
-- At 100,000 keys, the sorted vector took 11 ns per insertion in ascending
-  order, 1.33 µs in random order and 2.64 µs in descending order. Its subsequent
-  narrow queries took about 102 ns in all three cases.
-- At 100,000 randomly inserted keys, the sorted vector answered `m` in 7 ns.
-  The `std::set` wrapper took about 0.86 ms for a range of 50,000 keys and
-  404 ns for a range of 10 keys.
-- At 3 million randomly inserted keys, B-tree medians for `n`, `m` and wide
-  `q` were 220, 364 and 564 ns. The corresponding AVL medians were 396, 524
-  and 1,182 ns. These were the two implementations measured in those scenarios
-  at that size.
-- In the mixed group at 100,000 keys, the sorted vector was faster than the
-  B-tree at 1% inserts (91 and 102 ns per operation). At 10% inserts the
-  B-tree was faster (110 ns compared with 308 ns for the vector). At 3 million
-  keys with 50% inserts, the measured medians were 343 ns for the B-tree and
-  1,044 ns for the AVL tree.
+Each cell gives the time bound and median **ns per operation** at 100,000
+randomly inserted keys. Insert timings come from the build phase of the
+narrow-range workload. Each read method was timed in its own batch.
+
+| Method | Sorted vector | `std::set` wrapper | AVL tree | B-tree (32 keys/node max.) |
+| --- | ---: | ---: | ---: | ---: |
+| `insert(x)` | O(N) · 1,333 | O(log N) · 126 | O(log N) · 260 | O(log N) · 120 |
+| `count_less_than_elem(x)` | O(log N) · 76 | O(log N + p) · 880,627 | O(log N) · 115 | O(log N) · 69 |
+| `min_i(i)` (1-based) | O(1) · 7 | O(i) · 869,141 | O(log N) · 152 | O(log N) · 78 |
+| `query(l, r)` (10 / 50,000 matches) | O(log N) · 102 / 146 | O(log N + k) · 404 / 859,870 | O(log N) · 233 / 254 | O(log N) · 129 / 136 |
+
+- **Vector.** Ascending inserts append after a binary search (11 ns/key). Random inserts shift half the keys on average (1,333 ns/key), and descending inserts shift them all (2,641 ns/key). Finding the *i*-th key takes one indexed read.
+- **Set.** Counting walks the `p` keys below `x` or the `k` keys in `(l, r]`. Widening the range from 10 to 50,000 matches raised the time from 404 ns to 0.86 ms. Finding the *i*-th key also walks from the start.
+- **AVL and B-tree.** Subtree sizes let both trees count a range with two rank lookups. At 3 million keys, a wide-range query took 564 ns on the B-tree and 1,182 ns on the AVL tree.
+- **Mixed workload.** At 100,000 keys, the vector led at 1% inserts (91 vs. 102 ns/op). The B-tree led at 10% (110 vs. 308 ns/op). The reference study saw the same shift with ranges covering 1% of keys. [Reference measurements](https://github.com/andreyphm/rank-queries-research/blob/07ee1194607ca7ceaea5fadd2c964f114ba1934f/bench/README.md#mixed-insertions-and-queries)
 
 ## Reproduce
 
-Use a Release build of `tree_bench`, Python 3.9 or newer, and Matplotlib.
-Run from the repository root. Choose a fresh output directory for each run.
+Use a [Release build of `tree_bench`](../README.md#build-and-run), Python 3.9+ and Matplotlib.
+Run from the repository root with a fresh output directory.
 
 ```sh
 output=bench/results/reproduced
@@ -60,11 +55,9 @@ for group in order reads mixed; do
 done
 ```
 
-All implementations selected for a given size, stream and seed receive the
-same commands. The runner compares their answers before recording two timed
-runs per seed. Parsing and printing are outside the timer. Command dispatch
-and answer collection are included. The timeout covers each process and
-contributes no timing row if reached.
+For each seed, the runner checks that all selected structures give the same answers,
+then records two runs. Timing includes command dispatch and answer collection.
+Parsing and printing happen outside the timer. Timed-out processes add no CSV row.
 
 The recorded runs used an Intel Core i5-12500H pinned to logical CPU 2,
 Ubuntu 26.04.1 LTS (Linux 7.0.0-44-generic), GCC 15.2.0 with

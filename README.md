@@ -1,16 +1,48 @@
-# Tree
+# Tree — rank and range queries
 
-A C++23 project for comparing rank and range queries on a dynamic set of
-integer keys. It supports unique key insertion, counting keys in `(l, r]` or
-below a given key, and finding the i-th smallest key.
+This C++23 project compares four ways to maintain an ordered set of integers as new keys arrive. A sorted vector gives direct access to the *i*-th key, but inserting in the middle shifts elements. A `std::set` keeps insertions logarithmic, but finding the *i*-th key takes an iterator walk. The AVL tree and B-tree store subtree sizes so they can skip whole subtrees when answering queries.
 
-## Structures
+## Commands
 
-- Sorted vector ([C++ standard draft](https://eel.is/c++draft/vector.overview))
-- `std::set` ([C++ standard draft](https://eel.is/c++draft/set.overview))
-- Augmented AVL tree ([MIT OpenCourseWare](https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/resources/lecture-6-avl-trees-avl-sort/))
-- B-tree ([MIT OpenCourseWare](https://ocw.mit.edu/courses/6-046j-design-and-analysis-of-algorithms-spring-2015/resources/recitation-2-b-trees/))
+All four implementations accept the same input. Whitespace separates commands and arguments.
+
+| Command | Operation |
+| --- | --- |
+| `k x` | Insert `x`. Repeated keys are ignored. |
+| `n x` | Count keys strictly less than `x`. |
+| `m i` | Return the *i*-th smallest key, counting from 1. An invalid index gives `ERROR` in the printed answers. |
+| `q l r` | Count keys in `(l, r]`. An empty range gives 0. |
+
+## Build and run
+
+From the repository root, build the benchmark with CMake 3.20+ and a C++23 compiler. Select `vector`, `set`, `avl` or `btree` with `--impl`.
+
+```sh
+cmake -S bench -B build-bench -DCMAKE_BUILD_TYPE=Release
+cmake --build build-bench
+echo 'k 4 k 9 m 2 n 9 q 4 9' | ./build-bench/tree_bench --impl=btree --setup-count=2 --print-answers
+```
+
+The first output line gives the time in nanoseconds for the two initial inserts and for the remaining commands. The next three lines contain the answers `9`, `1`, and `1`.
+
+Run the structure and parser tests with GoogleTest and CTest.
+
+```sh
+cmake -S . -B build-tests -DBUILD_TREE_APP=OFF -DBUILD_TESTING=ON
+cmake --build build-tests
+ctest --test-dir build-tests --output-on-failure
+```
 
 ## Benchmarks
 
-See the [benchmark report](bench/README.md) for results and run commands.
+The suite measures how insertion order, range width and the share of inserts affect performance from 10,000 to 3 million initial keys. At 100,000 keys, the sorted vector led with 1% inserts (91 ns/operation), and the B-tree led with 10% inserts (110 ns/operation). [Complexity, measurements and plots](bench/README.md)
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| [`include/`](include/) | Structure interfaces, the B-tree implementation and command execution |
+| [`src/`](src/) | Input parser and implementations of the sorted vector, set wrapper and AVL tree |
+| [`tests/`](tests/) | GoogleTest cases for all four structures and the parser |
+| [`tools/`](tools/) | Generator for reproducible command streams |
+| [`bench/`](bench/) | Benchmark executable, experiment scripts, raw timings and plots |
