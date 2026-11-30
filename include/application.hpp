@@ -7,6 +7,7 @@
 #include <iostream>
 #include <variant>
 #include <optional>
+#include <span>
 #include <string>
 
 namespace utils {
@@ -54,15 +55,7 @@ public:
         }
         std::cout << output;
     }
-    void run(std::istream& input) {
-        std::string message;
-        const auto commands = detail::parse(input, &message);
-
-        if (!commands) {
-            std::cerr << message;
-            return;
-        }
-
+    void execute(std::span<const Commands> commands) {
         const auto choose = [&]<typename T>(const T& command) {
             if constexpr (std::is_same_v<T, Insert>)
                 structure_.insert(command.x);
@@ -73,10 +66,22 @@ public:
             else if constexpr (std::is_same_v<T, NumberLess>)
                 answers_.push_back(static_cast<int>(structure_.count_less_than_elem(command.x)));
         };
-        for (const auto& token : *commands)
+        for (const auto& token : commands)
             std::visit(choose, token);
+    }
+
+    void run(std::istream& input) {
+        std::string message;
+        const auto commands = detail::parse(input, &message);
+
+        if (!commands) {
+            std::cerr << message;
+            return;
+        }
+
+        execute(*commands);
         print_answers();
-    };
+    }
 };
 
 } // namespace utils
