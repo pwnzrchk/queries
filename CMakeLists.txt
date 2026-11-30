@@ -29,17 +29,6 @@ if(BUILD_TREE_APP)
     target_link_libraries(tree_app PRIVATE tree)
 endif()
 
-if(BUILD_TREE_APP)
-    add_executable(tree_app
-        src/application.cpp
-        src/main.cpp
-        src/vector.cpp
-        src/setwrap.cpp
-        src/avl_tree.cpp
-    )
-    target_link_libraries(tree_app PRIVATE tree)
-endif()
-
 include(CTest)
 # Google Test
 if(BUILD_TESTING)
