@@ -52,6 +52,7 @@ install_manifest.txt
 compile_commands.json
 
 # Temporary files
+*.txt
 *.tmp
 *.log
 *.bak
@@ -69,3 +70,6 @@ Testing/
 
 # Local project notes
 /TASKS.md
+
+# macOS metadata
+.DS_Store
