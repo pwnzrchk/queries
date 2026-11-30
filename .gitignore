@@ -70,3 +70,6 @@ Testing/
 
 # Local project notes
 /TASKS.md
+
+# macOS metadata
+.DS_Store
