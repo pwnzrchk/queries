@@ -11,8 +11,11 @@ FetchContent_MakeAvailable(googletest)
 
 include(GoogleTest)
 
-foreach(object IN ITEMS vector setwrap avl_tree)
-    add_executable(${object}_tests ${object}_tests.cpp "${PROJECT_SOURCE_DIR}/src/${object}.cpp")
+foreach(object IN ITEMS vector setwrap avl_tree btree)
+    add_executable(${object}_tests ${object}_tests.cpp)
+    if(NOT object STREQUAL "btree")
+        target_sources(${object}_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/${object}.cpp")
+    endif()
     set_target_properties(${object}_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 
     target_link_libraries(${object}_tests PRIVATE tree GTest::gtest_main)
