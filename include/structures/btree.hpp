@@ -84,16 +84,18 @@ private:
         node.subtree_size_ += 1;
     }
 
-    static std::size_t count_smaller_in_subtree(const Node* current, int elem) {
-        std::size_t smaller_keys = 0;
+    static std::size_t rank_in_subtree(const Node* current, int elem, bool include_equal) {
+        std::size_t rank = 0;
 
         while (current != nullptr) {
             std::size_t slot = 0;
-            while (slot < current->key_count_ && current->keys_[slot] < elem) {
-                smaller_keys += 1;
+            while (slot < current->key_count_ &&
+                   (current->keys_[slot] < elem ||
+                    (include_equal && current->keys_[slot] == elem))) {
+                rank += 1;
                 const auto& left_child = current->kids_[slot];
                 if (left_child != nullptr)
-                    smaller_keys += left_child->subtree_size_;
+                    rank += left_child->subtree_size_;
 
                 slot += 1;
             }
@@ -101,12 +103,31 @@ private:
             current = current->kids_[slot].get();
         }
 
-        return smaller_keys;
+        return rank;
+    }
+
+    static std::vector<std::unique_ptr<Node>> prepare_split_nodes(const std::vector<PathEntry>& path) {
+        std::size_t nodes_needed = 1;
+        auto ancestor = path.rbegin();
+        while (ancestor != path.rend() && ancestor->first->key_count_ == T) {
+            ++nodes_needed;
+            ++ancestor;
+        }
+        if (ancestor == path.rend())
+            ++nodes_needed;
+
+        std::vector<std::unique_ptr<Node>> prepared;
+        prepared.reserve(nodes_needed);
+        for (std::size_t i = 0; i < nodes_needed; ++i)
+            prepared.push_back(std::make_unique<Node>());
+
+        return prepared;
     }
 
     Split split_full_leaf(Node& node,
                           std::size_t index,
-                          int key) {
+                          int key,
+                          std::unique_ptr<Node> right) {
         auto begin = node.keys_.begin();
         auto end = begin + T;
         auto pos = begin + index;
@@ -125,7 +146,6 @@ private:
         std::copy(merged_begin, middle, node.keys_.begin());
         node.key_count_ = mid;
 
-        auto right = std::make_unique<Node>();
         std::copy(middle + 1, merged_end, right->keys_.begin());
         right->key_count_ = T - mid;
         node.subtree_size_ = node.key_count_;
@@ -135,9 +155,7 @@ private:
     }
 
     // TODO - Is this function "replace" ctor?
-    void grow_root(Split& split) {
-        auto new_root = std::make_unique<Node>();
-
+    void grow_root(Split& split, std::unique_ptr<Node> new_root) {
         new_root->keys_[0] = split.promoted_key;
         new_root->key_count_ = 1;
         new_root->kids_[0] = std::move(root_);
@@ -168,7 +186,8 @@ private:
 
     Split split_full_internal(Node& parent,
                               std::size_t i,
-                              Split& child_split) {
+                              Split& child_split,
+                              std::unique_ptr<Node> right) {
         std::array<int, T + 1> merged_keys{};
         std::array<std::unique_ptr<Node>, T + 2> merged_kids{};
 
@@ -182,7 +201,6 @@ private:
         std::move_backward(kid_pos, kids_end, kids_end + 1);
         *kid_pos = std::move(child_split.right);
 
-        auto right = std::make_unique<Node>();
         auto mid = T / 2;
         auto kids_middle = merged_kids.begin() + mid + 1;
         std::move(merged_kids.begin(), kids_middle, parent.kids_.begin());
@@ -201,27 +219,7 @@ private:
         return {*keys_middle, std::move(right)};
     }
 
-    static unsigned count_in_range(const Node& node,
-                                   int left,
-                                   int right) {
-        const auto begin = node.keys_.begin();
-        const auto end = begin + node.key_count_;
-
-        const auto first = std::upper_bound(begin, end, left);
-        const auto last = std::upper_bound(first, end, right);
-
-        auto count = static_cast<unsigned>(last - first);
-        if (!node.kids_[0])
-            return count;
-
-        const auto last_child = last - begin;
-        for (auto i = first - begin; i <= last_child; ++i)
-            count += count_in_range(*node.kids_[i], left, right);
-
-        return count;
-    }
-
-    unsigned size(const Node* node) const {
+    std::size_t size(const Node* node) const {
         if(node == nullptr)
             return 0;
 
@@ -246,35 +244,42 @@ public:
         const auto current_key_count = current_node->key_count_;
         if (current_key_count < T) {
             insert_into_nonfull_leaf(*current_node, index, key);
-            for(const auto& entry : path) {
-                Node* parent = entry.first;
-                parent->subtree_size_ += 1;
-            }
+            for (const auto& entry : path)
+                ++entry.first->subtree_size_;
         } else {
-            auto split = split_full_leaf(*current_node, index, key);
+            // Allocate every node needed by the split before changing the tree.
+            auto prepared = prepare_split_nodes(path);
+            auto take_node = [&prepared] {
+                auto node = std::move(prepared.back());
+                prepared.pop_back();
+                return node;
+            };
+
+            auto split = split_full_leaf(*current_node, index, key, take_node());
             while (!path.empty()) {
                 auto [parent, i] = path.back();
                 path.pop_back();
                 if (parent->key_count_ < T) {
                     insert_split_into_parent(*parent, i, split);
-                    for(const auto& entry : path) {
-                        Node* parent = entry.first;
-                        parent->subtree_size_ += 1;
-                    }
+                    for (const auto& entry : path)
+                        ++entry.first->subtree_size_;
                     return;
                 } else {
-                    split = split_full_internal(*parent, i, split);
+                    split = split_full_internal(*parent, i, split, take_node());
                 }
             }
-            grow_root(split);
+            grow_root(split, take_node());
         }
     }
 
     unsigned query(const int& left,
                    const int& right) const {
-        if (!root_ || left >= right)
+        if (left >= right)
             return 0;
-        return count_in_range(*root_, left, right);
+
+        const auto left_rank = rank_in_subtree(root_.get(), left, true);
+        const auto right_rank = rank_in_subtree(root_.get(), right, true);
+        return static_cast<unsigned>(right_rank - left_rank);
     }
 
     // TODO
@@ -283,11 +288,11 @@ public:
         if(ind == 0 || current == nullptr)
             return std::nullopt;
 
-        unsigned pos = ind;
+        std::size_t pos = ind;
 
         do {
             std::size_t i = 0;
-            unsigned elems = size(current->kids_[i].get());
+            std::size_t elems = size(current->kids_[i].get());
 
             while(elems + 1 < pos && i < current->key_count_) {
                 pos -= elems + 1;
@@ -305,7 +310,7 @@ public:
     }
 
     unsigned count_less_than_elem(const int& elem) const {
-        return static_cast<unsigned>(count_smaller_in_subtree(root_.get(), elem));
+        return static_cast<unsigned>(rank_in_subtree(root_.get(), elem, false));
     }
 };
 
