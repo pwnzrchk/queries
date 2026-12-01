@@ -13,20 +13,20 @@
 namespace utils {
 
 struct Insert {
-    int x;
+    int key;
 };
 
 struct Query {
-    int l;
-    int r;
+    int left;
+    int right;
 };
 
 struct MinI {
-    int i;
+    int ind;
 };
 
 struct NumberLess {
-    int x;
+    int elem;
 };
 
 using Commands = std::variant<Insert, Query, MinI, NumberLess>;
@@ -55,16 +55,17 @@ public:
         }
         std::cout << output;
     }
+
     void execute(std::span<const Commands> commands) {
         const auto choose = [&]<typename T>(const T& command) {
             if constexpr (std::is_same_v<T, Insert>)
-                structure_.insert(command.x);
+                structure_.insert(command.key);
             else if constexpr (std::is_same_v<T, Query>)
-                answers_.push_back(static_cast<int>(structure_.query(command.l, command.r)));
+                answers_.push_back(static_cast<int>(structure_.query(command.left, command.right)));
             else if constexpr (std::is_same_v<T, MinI>)
-                answers_.push_back(structure_.min_i(command.i));
+                answers_.push_back(structure_.min_i(command.ind));
             else if constexpr (std::is_same_v<T, NumberLess>)
-                answers_.push_back(static_cast<int>(structure_.count_less_than_elem(command.x)));
+                answers_.push_back(static_cast<int>(structure_.count_less_than_elem(command.elem)));
         };
         for (const auto& token : commands)
             std::visit(choose, token);

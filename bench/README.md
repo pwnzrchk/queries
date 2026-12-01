@@ -1,9 +1,9 @@
 # Benchmarks
 
-The suite compares a sorted vector, `std::set`, an AVL tree and a B-tree on
+The suite compares a sorted vector, `std::set`(based on RB-tree), an AVL tree and a B-tree on
 10,000 to 3 million initial keys. Each plot shows build time per key on the left
-and time per operation on the right. Lines show medians across six runs. Shaded
-bands cover the middle 50% of runs. Both axes are logarithmic.
+and time per operation on the right. Shaded bands cover the middle 50% of six
+runs per point. Both axes are logarithmic.
 
 [Raw measurements (960 runs)](results/measurements.csv)
 
@@ -16,25 +16,23 @@ bands cover the middle 50% of runs. Both axes are logarithmic.
 | Mixed | After random insertion, run 1,000 operations mixing new keys with `n`, `m` and `q` queries. Ranges have width 10. | [1% inserts](results/mixed-random-01.png) · [10% inserts](results/mixed-random-10.png) · [50% inserts](results/mixed-random-50.png) |
 
 Above 100,000 keys, the suite includes the vector only for ascending insertion
-and `std::set` only for the narrow-range workload. Both trees run at every size.
+and `std::set` only for the narrow-range workload. Both trees run at every size
 
 ## Complexity and measured cost
 
-Each cell gives the worst-case time complexity for a set of size `n` and the
-median **ns per operation** measured at 100,000 randomly inserted keys. Insert timings come from the build phase of the
-narrow-range workload. Each read method was timed in its own batch.
+The table shows worst-case time complexity for a set of size `n`.
 
-| Method | Sorted vector | `std::set` wrapper | AVL tree | B-tree (32 keys/node max.) |
+| Method | Sorted vector | `std::set` wrapper | AVL tree | B-tree (32 keys/node max) |
 | --- | ---: | ---: | ---: | ---: |
 | `insert(x)` | O(n) | O(log n) | O(log n) | O(log n) |
 | `count_less_than_elem(x)` | O(log n) | O(n)  | O(log n) | O(log n) |
 | `min_i(i)` (1-based) | O(1) | O(n) | O(log n)  | O(log n) |
-| `query(l, r)` (10 / 50,000 matches) | O(log n) | O(n) | O(log n)  | O(log n) |
+| `query(l, r)` | O(log n) | O(n) | O(log n) | O(log n) |
 
 - **Vector.** Ascending inserts append after a binary search (11 ns/key). Random inserts shift half the keys on average (1,333 ns/key), and descending inserts shift them all (2,641 ns/key). Finding the *i*-th key takes one indexed read.
 - **Set.** Counting walks the keys below `x` or the keys in `(l, r]`. Widening the range from 10 to 50,000 matches raised the time from 404 ns to 0.86 ms. Finding the *i*-th key also walks from the start.
 - **AVL and B-tree.** Subtree sizes let both trees count a range with two rank lookups. At 3 million keys, a wide-range query took 564 ns on the B-tree and 1,182 ns on the AVL tree.
-- **Mixed workload.** At 100,000 keys, the vector led at 1% inserts (91 vs. 102 ns/op). The B-tree led at 10% (110 vs. 308 ns/op). The reference study saw the same shift with ranges covering 1% of keys. [Reference measurements](https://github.com/andreyphm/rank-queries-research/blob/07ee1194607ca7ceaea5fadd2c964f114ba1934f/bench/README.md#mixed-insertions-and-queries)
+- **Mixed workload.** At 100,000 keys, the vector led at 1% inserts (91 vs. 102 ns/op). The B-tree led at 10% (110 vs. 308 ns/op).
 
 ## Reproduce
 

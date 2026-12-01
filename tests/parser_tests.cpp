@@ -25,20 +25,20 @@ TEST(ParserTest, AcceptsAllCommandKinds) {
 
     const auto* insert = std::get_if<utils::Insert>(&(*commands)[0]);
     ASSERT_NE(insert, nullptr);
-    EXPECT_EQ(insert->x, -8);
+    EXPECT_EQ(insert->key, -8);
 
     const auto* query = std::get_if<utils::Query>(&(*commands)[1]);
     ASSERT_NE(query, nullptr);
-    EXPECT_EQ(query->l, -10);
-    EXPECT_EQ(query->r, 10);
+    EXPECT_EQ(query->left, -10);
+    EXPECT_EQ(query->right, 10);
 
     const auto* min_i = std::get_if<utils::MinI>(&(*commands)[2]);
     ASSERT_NE(min_i, nullptr);
-    EXPECT_EQ(min_i->i, 1);
+    EXPECT_EQ(min_i->ind, 1);
 
     const auto* number_less = std::get_if<utils::NumberLess>(&(*commands)[3]);
     ASSERT_NE(number_less, nullptr);
-    EXPECT_EQ(number_less->x, 5);
+    EXPECT_EQ(number_less->elem, 5);
 }
 
 TEST(ParserTest, AcceptsEmptyInput) {
@@ -84,7 +84,7 @@ TEST(ParserTest, AcceptsTrailingWhitespace) {
 
     const auto* insert = std::get_if<utils::Insert>(&commands->front());
     ASSERT_NE(insert, nullptr);
-    EXPECT_EQ(insert->x, 8);
+    EXPECT_EQ(insert->key, 8);
 }
 
 TEST(ParserTest, AcceptsExtremeIntegerKeys) {
@@ -106,16 +106,16 @@ TEST(ParserTest, AcceptsExtremeIntegerKeys) {
 
     const auto* insert = std::get_if<utils::Insert>(&(*commands)[0]);
     ASSERT_NE(insert, nullptr);
-    EXPECT_EQ(insert->x, smallest);
+    EXPECT_EQ(insert->key, smallest);
 
     const auto* query = std::get_if<utils::Query>(&(*commands)[1]);
     ASSERT_NE(query, nullptr);
-    EXPECT_EQ(query->l, smallest);
-    EXPECT_EQ(query->r, largest);
+    EXPECT_EQ(query->left, smallest);
+    EXPECT_EQ(query->right, largest);
 
     const auto* number_less = std::get_if<utils::NumberLess>(&(*commands)[2]);
     ASSERT_NE(number_less, nullptr);
-    EXPECT_EQ(number_less->x, largest);
+    EXPECT_EQ(number_less->elem, largest);
 }
 
 TEST(ParserTest, RejectsUnknownCommand) {

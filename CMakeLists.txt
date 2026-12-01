@@ -24,7 +24,6 @@ if(BUILD_TREE_APP)
         src/main.cpp
         src/vector.cpp
         src/setwrap.cpp
-        src/avl_tree.cpp
     )
     target_link_libraries(tree_app PRIVATE tree)
 endif()

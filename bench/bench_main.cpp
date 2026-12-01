@@ -31,20 +31,18 @@ void measure(CommandSpan setup, CommandSpan operations, bool print_answers) {
     const auto end = Clock::now();
 
     const auto setup_ns =
-        std::chrono::duration_cast<std::chrono::nanoseconds>(setup_end - start)
-            .count();
+        std::chrono::duration_cast<std::chrono::nanoseconds>(setup_end - start).count();
     const auto ops_ns =
-        std::chrono::duration_cast<std::chrono::nanoseconds>(end - setup_end)
-            .count();
+        std::chrono::duration_cast<std::chrono::nanoseconds>(end - setup_end).count();
     std::cout << setup_ns << ',' << ops_ns << '\n';
     if (print_answers) app.print_answers();
 }
 
 Measure select_measurement(std::string_view name) {
     if (name == "vector") return measure<query::Vector>;
-    if (name == "set") return measure<query::SetWrapper>;
-    if (name == "avl") return measure<query::AVLtree>;
-    if (name == "btree") return measure<query::BTree<>>;
+    if (name == "set")    return measure<query::SetWrapper>;
+    if (name == "avl")    return measure<query::AVLtree>;
+    if (name == "btree")  return measure<query::BTree<>>;
     return nullptr;
 }
 

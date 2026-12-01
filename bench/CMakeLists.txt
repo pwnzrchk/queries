@@ -12,7 +12,6 @@ add_executable(tree_bench
     "${tree_root}/src/parser.cpp"
     "${tree_root}/src/vector.cpp"
     "${tree_root}/src/setwrap.cpp"
-    "${tree_root}/src/avl_tree.cpp"
 )
 target_include_directories(tree_bench PRIVATE "${tree_root}/include")
 target_compile_features(tree_bench PRIVATE cxx_std_23)

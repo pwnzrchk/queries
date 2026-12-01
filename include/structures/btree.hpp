@@ -153,7 +153,6 @@ private:
         return {*middle, std::move(right)};
     }
 
-    // TODO - Is this function "replace" ctor?
     void grow_root(Split& split,
                    std::unique_ptr<Node> new_root) {
         new_root->keys_[0] = split.promoted_key;
@@ -229,7 +228,7 @@ private:
 
 public:
     void insert(const int key) {
-        if (root_ == nullptr) { //TODO - why not use ctor here?
+        if (root_ == nullptr) {
             root_ = std::make_unique<Node>();
             root_->key_count_ += 1;
             root_->keys_[0] = key;
@@ -247,7 +246,7 @@ public:
             for (const auto& entry : path)
                 ++entry.first->subtree_size_;
         } else {
-            // Allocate every node needed by the split before changing the tree.
+            // Allocate every node needed by the split before changing the tree
             auto prepared = prepare_split_nodes(path);
             auto take_node = [&prepared] {
                 auto node = std::move(prepared.back());
@@ -282,7 +281,6 @@ public:
         return static_cast<unsigned>(right_rank - left_rank);
     }
 
-    // TODO
     std::optional<int> min_i(const unsigned& ind) const {
         auto current = root_.get();
         if (ind == 0 || current == nullptr)
