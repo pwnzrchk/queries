@@ -13,10 +13,12 @@ from run_bench import IMPLEMENTATIONS
 
 ROOT = Path(__file__).resolve().parent.parent
 ORDERS = ("ascending", "descending", "random")
+DISTRIBUTIONS = ("dense", "uniform", "clustered")
 GROUPS = ("order", "reads", "mixed")
 INSERT_PERCENTS = (1, 10, 50)
 FIELDS = (
-    "size", "order", "query_type", "range_width", "seed", "queries", "extra_inserts",
+    "size", "order", "distribution", "query_type", "range_width", "seed", "queries",
+    "extra_inserts",
     "impl", "repeat", "setup_ns", "ops_ns",
 )
 
@@ -84,6 +86,7 @@ def run_case(
             str(ROOT / "tools/generate_workload.py"),
             "--size", str(size),
             "--order", workload.order,
+            "--distribution", args.distribution,
             "--queries", str(workload.queries),
             "--query-type", workload.query_type,
             "--extra-inserts", str(workload.extra_inserts),
@@ -91,7 +94,7 @@ def run_case(
             "--output", str(stream),
         ]
         if workload.width is not None:
-            generate.extend(("--range-width", str(workload.width)))
+            generate.extend(("--range-keys", str(workload.width)))
         subprocess.run(generate, stdout=subprocess.DEVNULL, check=True)
 
         command = [
@@ -113,6 +116,7 @@ def run_case(
                 {
                     "size": str(size),
                     "order": workload.order,
+                    "distribution": args.distribution,
                     "query_type": workload.query_type,
                     "range_width": "" if workload.width is None else str(workload.width),
                     "seed": str(seed),
@@ -131,10 +135,12 @@ def main() -> None:
     parser.add_argument("--sizes", type=int, nargs="+", default=(1000, 10000, 100000),
                         help="Initial set sizes (default: 1000 10000 100000).")
     parser.add_argument("--seeds", type=int, nargs="+", default=(1,), help="Seeds (default: 1).")
-    parser.add_argument("--queries", type=int, default=1000,
-                        help="Queries per read-only workload (default: 1000).")
-    parser.add_argument("--operations", type=int, default=1000,
-                        help="Total operations per mixed workload (default: 1000).")
+    parser.add_argument("--distribution", choices=DISTRIBUTIONS, default="dense",
+                        help="Key distribution (default: dense).")
+    parser.add_argument("--queries", type=int, default=100_000,
+                        help="Queries per read-only workload (default: 100000).")
+    parser.add_argument("--operations", type=int, default=10_000,
+                        help="Total operations per mixed workload (default: 10000).")
     parser.add_argument("--repeats", type=int, default=3,
                         help="Runs per implementation and case (default: 3).")
     parser.add_argument("--groups", choices=GROUPS, nargs="+",
@@ -142,7 +148,7 @@ def main() -> None:
     parser.add_argument("--orders", choices=ORDERS, nargs="+",
                         help="Initial orders for range queries (default: random).")
     parser.add_argument("--widths", choices=("narrow", "wide"), nargs="+",
-                        help="Range-query widths: 10 or N/2 (default: both).")
+                        help="Range-query widths in key positions: 10 or N/2 (default: both).")
     parser.add_argument("--vector-shift-limit", type=int,
                         help="Largest set for vector when insertions may shift keys.")
     parser.add_argument("--set-scan-limit", type=int,
@@ -181,7 +187,8 @@ def main() -> None:
             for workload in workloads(args, size):
                 for seed in args.seeds:
                     print(f"size={size} order={workload.order} query={workload.query_type} "
-                          f"width={workload.width} extra_inserts={workload.extra_inserts} "
+                          f"distribution={args.distribution} range_keys={workload.width} "
+                          f"extra_inserts={workload.extra_inserts} "
                           f"seed={seed}", flush=True)
                     rows = run_case(args, size, workload, seed)
                     writer.writerows(rows)
