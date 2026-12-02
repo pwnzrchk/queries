@@ -37,7 +37,7 @@ def run_bench(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare selected structures on one workload.")
-    parser.add_argument("--binary", type=Path, required=True, help="Path to tree_bench.")
+    parser.add_argument("--binary", type=Path, required=True, help="Path to tree_app.")
     parser.add_argument("--input", type=Path, required=True, help="File with benchmark commands.")
     parser.add_argument("--setup-count", type=int, required=True, help="Number of setup commands.")
     parser.add_argument("--repeats", type=int, default=3, help="Runs per implementation (default: 3).")

@@ -36,7 +36,7 @@ The table shows worst-case time complexity for a set of size `n`.
 
 ## Reproduce
 
-Use a [Release build of `tree_bench`](../README.md#build-and-run), Python 3.9+ and Matplotlib.
+Use a [Release build of `tree_app`](../README.md#build-and-run), Python 3.9+ and Matplotlib.
 Run from the repository root with a fresh output directory.
 
 ```sh
@@ -44,7 +44,7 @@ output=bench/results/reproduced
 mkdir -p "$output"
 for group in order reads mixed; do
   taskset -c 2 python3 -B bench/run_suite.py \
-    --binary build-bench/tree_bench --groups "$group" \
+    --binary build/tree_app --groups "$group" \
     --sizes 10000 100000 500000 1000000 2000000 3000000 \
     --queries 1000 --operations 1000 --seeds 1 2 3 --repeats 2 \
     --vector-shift-limit 100000 --set-scan-limit 100000 --timeout 120 \

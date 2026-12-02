@@ -126,7 +126,7 @@ def run_case(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare workloads across set sizes.")
-    parser.add_argument("--binary", type=Path, required=True, help="Path to tree_bench.")
+    parser.add_argument("--binary", type=Path, required=True, help="Path to tree_app.")
     parser.add_argument("--output", type=Path, required=True, help="New CSV file for the suite.")
     parser.add_argument("--sizes", type=int, nargs="+", default=(1000, 10000, 100000),
                         help="Initial set sizes (default: 1000 10000 100000).")
