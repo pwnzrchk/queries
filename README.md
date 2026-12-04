@@ -38,8 +38,7 @@ ctest --test-dir build-tests --output-on-failure
 
 ## Benchmarks
 
-The suite measures how insertion order, range width and the share of inserts affect performance from 10,000 to 3 million initial keys.
-At 100,000 keys, the sorted vector led with 1% inserts (91 ns/operation), and the B-tree led with 10% inserts (110 ns/operation). [Complexity, measurements and plots](bench/README.md)
+The suite compares insertion orders, query types and mixes of inserts and queries across dense, uniform and clustered keys. It covers six sizes from 10,000 to 3 million initial keys and uses 10,000 queries or mixed operations per workload. [Methodology, measurements and plots](bench/README.md)
 
 ## Project layout
 
