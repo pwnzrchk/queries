@@ -91,7 +91,7 @@ int main(int argc, char *argv[]) {
 
     const auto options = parse_options(argc, argv);
     if (!options) {
-        std::cerr << "Usage: tree_bench --impl=vector|set|avl|btree "
+        std::cerr << "Usage: tree_app --impl=vector|set|avl|btree "
                      "--setup-count=N [--print-answers]\n";
         return 1;
     }

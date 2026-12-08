@@ -4,7 +4,7 @@ import argparse
 from array import array
 from pathlib import Path
 from random import Random
-from typing import Optional, TextIO
+from typing import TextIO
 
 
 def key_at_rank(rank: int, distribution: str) -> int:
@@ -38,19 +38,23 @@ def write_insert_commands(
 def write_query(
     output: TextIO,
     size: int,
+    key_count: int,
     key_limit: int,
-    query_type: str,
+    args: argparse.Namespace,
     rng: Random,
-    range_width: Optional[int],
 ) -> None:
-    kind = rng.choice(("q", "m", "n")) if query_type == "mixed" else query_type
+    kind = rng.choice(("q", "m", "n")) if args.query_type == "mixed" else args.query_type
     if kind == "q":
-        if range_width is None:
+        if args.range_keys is not None:
+            left_rank = rng.randint(0, key_count - args.range_keys)
+            left = key_at_rank(left_rank, args.distribution) if left_rank else 0
+            right = key_at_rank(left_rank + args.range_keys, args.distribution)
+        elif args.range_width is None:
             left = rng.randint(0, key_limit)
             right = rng.randint(left + 1, key_limit + 1)
         else:
-            left = rng.randint(0, key_limit - range_width)
-            right = left + range_width
+            left = rng.randint(0, key_limit - args.range_width)
+            right = left + args.range_width
         output.write(f"q {left} {right}\n")
     elif kind == "m":
         index = rng.randint(1, size)
@@ -77,7 +81,7 @@ def write_workload(
             output.write(f"k {key_at_rank(extra_ranks.pop(), args.distribution)}\n")
             size += 1
         else:
-            write_query(output, size, key_limit, args.query_type, rng, args.range_width)
+            write_query(output, size, key_count, key_limit, args, rng)
             queries_left -= 1
 
 
@@ -103,8 +107,11 @@ def main() -> None:
                         help="Number of queries, from 0 to 10000000 (default: 0).")
     parser.add_argument("--query-type", choices=("q", "m", "n", "mixed"),
                         default="mixed", help="Query kind (default: mixed).")
-    parser.add_argument("--range-width", type=int,
-                        help="Fixed width of q intervals (default: random).")
+    ranges = parser.add_mutually_exclusive_group()
+    ranges.add_argument("--range-width", type=int,
+                        help="Fixed numeric width of q intervals (default: random).")
+    ranges.add_argument("--range-keys", type=int,
+                        help="Number of key positions per q interval, including future inserts.")
     parser.add_argument("--output", type=Path, required=True,
                         help="Output file path; the file must not already exist.")
     args = parser.parse_args()
@@ -121,6 +128,8 @@ def main() -> None:
         parser.error("--queries must be between 0 and 10000000")
     if args.range_width is not None and not 1 <= args.range_width <= key_limit:
         parser.error(f"--range-width must be between 1 and {key_limit}")
+    if args.range_keys is not None and not 1 <= args.range_keys <= total_inserts:
+        parser.error(f"--range-keys must be between 1 and {total_inserts}")
     if args.output.exists():
         parser.error(f"output file already exists: {args.output}")
 

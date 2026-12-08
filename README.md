@@ -21,9 +21,9 @@ All four implementations accept the same input. Whitespace separates commands an
 From the repository root, build the benchmark with CMake 3.20+ and a C++23 compiler. Select `vector`, `set`, `avl` or `btree` with `--impl`.
 
 ```sh
-cmake -S bench -B build-bench -DCMAKE_BUILD_TYPE=Release
-cmake --build build-bench
-echo 'k 4 k 9 m 2 n 9 q 4 9' | ./build-bench/tree_bench --impl=btree --setup-count=2 --print-answers
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build
+echo 'k 4 k 9 m 2 n 9 q 4 9' | ./build/tree_app --impl=btree --setup-count=2 --print-answers
 ```
 
 The first output line gives the time in nanoseconds for the two initial inserts and for the remaining commands. The next three lines contain the answers `9`, `1`, and `1`.
@@ -38,15 +38,14 @@ ctest --test-dir build-tests --output-on-failure
 
 ## Benchmarks
 
-The suite measures how insertion order, range width and the share of inserts affect performance from 10,000 to 3 million initial keys.
-At 100,000 keys, the sorted vector led with 1% inserts (91 ns/operation), and the B-tree led with 10% inserts (110 ns/operation). [Complexity, measurements and plots](bench/README.md)
+The suite compares insertion orders, query types and mixes of inserts and queries across dense, uniform and clustered keys. It covers six sizes from 10,000 to 3 million initial keys and uses 10,000 queries or mixed operations per workload. [Methodology, measurements and plots](bench/README.md)
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
 | [`include/`](include/) | Structure interfaces, AVL and B-tree implementations, and command execution |
-| [`src/`](src/) | Input parser and implementations of the sorted vector and set wrapper |
+| [`src/`](src/) | Application entry point, input parser, sorted vector and set wrapper |
 | [`tests/`](tests/) | GoogleTest cases for all four structures and the parser |
 | [`tools/`](tools/) | Generator for reproducible command streams |
-| [`bench/`](bench/) | Benchmark executable, experiment scripts, raw timings and plots |
+| [`bench/`](bench/) | Experiment scripts, raw timings and plots |

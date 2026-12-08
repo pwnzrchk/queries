@@ -52,9 +52,9 @@ def describe_scenario(
         return Scenario(f"m-{order}.png", f"{setup} followed by i-th key queries (m)")
     if kind == "q":
         if width == 10:
-            return Scenario(f"q-{order}-narrow.png", f"{setup} followed by q queries (width 10)")
+            return Scenario(f"q-{order}-narrow.png", f"{setup} followed by q queries (10 key positions)")
         if width == size // 2:
-            return Scenario(f"q-{order}-wide.png", f"{setup} followed by q queries (width N / 2)")
+            return Scenario(f"q-{order}-wide.png", f"{setup} followed by q queries (N / 2 key positions)")
     raise ValueError(f"Unexpected query type or range width: {kind}, {width}")
 
 
@@ -86,6 +86,15 @@ def read_samples(path: Path) -> dict[Scenario, Samples]:
                                              size, width, queries, inserts)
             except ValueError as error:
                 raise ValueError(f"CSV line {line}: {error}") from None
+            distribution = row.get("distribution")
+            if distribution is not None:
+                if distribution not in ("dense", "uniform", "clustered"):
+                    raise ValueError(f"CSV line {line}: Unexpected distribution: {distribution}")
+                scenario = Scenario(
+                    f"{scenario.filename.removesuffix('.png')}-{distribution}.png",
+                    f"{scenario.title} | {distribution} keys",
+                    scenario.unit,
+                )
             samples = scenarios.setdefault(scenario, defaultdict(list))
             samples["setup", impl, size].append(setup_ns / size)
             samples["operations", impl, size].append(ops_ns / (queries + inserts))
