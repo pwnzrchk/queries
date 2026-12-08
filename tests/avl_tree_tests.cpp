@@ -5,6 +5,7 @@
 #include <array>
 #include <limits>
 #include <optional>
+#include <utility>
 
 TEST(AVLtreeTest,
      EmptyTreeHasNoKeys) {
@@ -120,4 +121,196 @@ TEST(AVLtreeTest,
         EXPECT_EQ(values.count_less_than_elem(30), 2u);
         EXPECT_EQ(values.query(10, 30), 2u);
     }
+}
+
+TEST(AVLtreeTest,
+     RightRotationPreservesMiddleSubtree) {
+    //Assign
+    query::AVLtree values;
+    for (int key : {40, 20, 50, 10, 30})
+        values.insert(key);
+
+    //Act
+    values.insert(5);
+
+    //Assert
+    EXPECT_EQ(values.min_i(4), 30);
+    EXPECT_EQ(values.count_less_than_elem(40), 4u);
+    EXPECT_EQ(values.query(20, 50), 3u);
+}
+
+TEST(AVLtreeTest,
+     LeftRotationPreservesMiddleSubtree) {
+    //Assign
+    query::AVLtree values;
+    for (int key : {20, 10, 40, 30, 50})
+        values.insert(key);
+
+    //Act
+    values.insert(60);
+
+    //Assert
+    EXPECT_EQ(values.min_i(3), 30);
+    EXPECT_EQ(values.count_less_than_elem(40), 3u);
+    EXPECT_EQ(values.query(10, 40), 3u);
+}
+
+TEST(AVLtreeTest,
+     DuplicateInternalKeyPreservesBothSubtrees) {
+    //Assign
+    query::AVLtree values;
+    for (int key : {40, 20, 60, 10, 30, 50, 70})
+        values.insert(key);
+
+    //Act
+    values.insert(20);
+
+    //Assert
+    EXPECT_EQ(values.min_i(1), 10);
+    EXPECT_EQ(values.min_i(3), 30);
+    EXPECT_EQ(values.count_less_than_elem(40), 3u);
+    EXPECT_EQ(values.min_i(8), std::nullopt);
+}
+
+TEST(AVLtreeTest,
+     QueriesRemainCorrectAfterMoveAssignment) {
+    //Assign
+    query::AVLtree source;
+    for (int key : {5, 1, 3})
+        source.insert(key);
+    query::AVLtree destination;
+    destination.insert(99);
+
+    //Act
+    destination = std::move(source);
+    source.insert(7);
+
+    //Assert
+    EXPECT_EQ(destination.min_i(2), 3);
+    EXPECT_EQ(destination.query(0, 100), 3u);
+    EXPECT_EQ(source.query(6, 7), 1u);
+    EXPECT_EQ(destination.query(6, 7), 0u);
+}
+
+TEST(AVLtreeTest,
+     CopyConstructsAnEmptyTree) {
+    //Assign
+    const query::AVLtree source;
+
+    //Act
+    const query::AVLtree copy(source);
+
+    //Assert
+    EXPECT_EQ(copy.min_i(1), std::nullopt);
+    EXPECT_EQ(copy.query(-10, 10), 0u);
+}
+
+TEST(AVLtreeTest,
+     CopyPreservesRanksAndAllowsIndependentInsertions) {
+    //Assign
+    query::AVLtree source;
+    for (int key : {40, 20, 60, 10, 30, 50, 70})
+        source.insert(key);
+
+    //Act
+    query::AVLtree copy(source);
+
+    //Assert
+    for (unsigned rank = 1; rank <= 7; ++rank) {
+        SCOPED_TRACE(rank);
+        const int key = static_cast<int>(10 * rank);
+        ASSERT_EQ(copy.min_i(rank), key);
+        EXPECT_EQ(copy.count_less_than_elem(key), rank - 1);
+    }
+    EXPECT_EQ(copy.min_i(8), std::nullopt);
+
+    //Act
+    source.insert(80);
+    copy.insert(5);
+    copy.insert(1);
+
+    //Assert
+    EXPECT_EQ(source.min_i(1), 10);
+    EXPECT_EQ(source.min_i(8), 80);
+    EXPECT_EQ(copy.min_i(1), 1);
+    EXPECT_EQ(copy.min_i(2), 5);
+    EXPECT_EQ(copy.min_i(9), 70);
+    EXPECT_EQ(copy.min_i(10), std::nullopt);
+    EXPECT_EQ(copy.query(0, 80), 9u);
+}
+
+TEST(AVLtreeTest,
+     CopyAssignmentReplacesKeysAndOutlivesSource) {
+    //Assign
+    query::AVLtree destination;
+    for (int key : {90, 100, 110})
+        destination.insert(key);
+    {
+        query::AVLtree source;
+        for (int key : {0, -5, 5})
+            source.insert(key);
+
+        //Act
+        auto& result = (destination = source);
+
+        //Assert
+        EXPECT_EQ(&result, &destination);
+    }
+
+    //Assert
+    EXPECT_EQ(destination.min_i(1), -5);
+    EXPECT_EQ(destination.min_i(2), 0);
+    EXPECT_EQ(destination.min_i(3), 5);
+    EXPECT_EQ(destination.min_i(4), std::nullopt);
+    EXPECT_EQ(destination.query(80, 110), 0u);
+}
+
+TEST(AVLtreeTest,
+     CopyAssignmentFromEmptyTreeClearsDestination) {
+    //Assign
+    const query::AVLtree source;
+    query::AVLtree destination;
+    destination.insert(42);
+
+    //Act
+    destination = source;
+
+    //Assert
+    EXPECT_EQ(destination.min_i(1), std::nullopt);
+    EXPECT_EQ(destination.count_less_than_elem(43), 0u);
+}
+
+TEST(AVLtreeTest,
+     SelfCopyAssignmentPreservesKeys) {
+    //Assign
+    query::AVLtree values;
+    for (int key : {2, 1, 3})
+        values.insert(key);
+    const auto& alias = values;
+
+    //Act
+    values = alias;
+
+    //Assert
+    EXPECT_EQ(values.min_i(1), 1);
+    EXPECT_EQ(values.min_i(2), 2);
+    EXPECT_EQ(values.min_i(3), 3);
+    EXPECT_EQ(values.min_i(4), std::nullopt);
+}
+
+TEST(AVLtreeTest,
+     CopyPreservesNodesWithOnlyOneChild) {
+    //Assign
+    query::AVLtree source;
+    for (int key : {20, 10, 30, 5, 35})
+        source.insert(key);
+
+    //Act
+    const query::AVLtree copy(source);
+
+    //Assert
+    EXPECT_EQ(copy.min_i(1), 5);
+    EXPECT_EQ(copy.min_i(5), 35);
+    EXPECT_EQ(copy.count_less_than_elem(20), 2u);
+    EXPECT_EQ(copy.query(20, 35), 2u);
 }

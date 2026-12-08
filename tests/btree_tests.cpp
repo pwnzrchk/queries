@@ -2,8 +2,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <limits>
 #include <optional>
+#include <vector>
 
 TEST(BTreeTest,
      EmptyTreeHasNoKeys) {
@@ -70,4 +72,220 @@ TEST(BTreeTest,
     }
     EXPECT_EQ(values.min_i(0), std::nullopt);
     EXPECT_EQ(values.min_i(count + 1), std::nullopt);
+}
+
+TEST(BTreeTest,
+     InsertShiftsKeysInsideNonfullLeaf) {
+    //Assign
+    query::BTree<> values;
+    values.insert(10);
+    values.insert(40);
+
+    //Act
+    values.insert(20);
+
+    //Assert
+    EXPECT_EQ(values.min_i(2), 20);
+    EXPECT_EQ(values.min_i(3), 40);
+    EXPECT_EQ(values.query(19, 39), 1u);
+}
+
+TEST(BTreeTest,
+     SplittingLeftChildPreservesItsRightSibling) {
+    //Assign
+    query::BTree<2> values;
+    for (int key : {30, 40, 50, 20})
+        values.insert(key);
+
+    //Act
+    values.insert(10);
+
+    //Assert
+    for (unsigned rank = 1; rank <= 5; ++rank)
+        EXPECT_EQ(values.min_i(rank), static_cast<int>(10 * rank));
+    EXPECT_EQ(values.count_less_than_elem(45), 4u);
+}
+
+TEST(BTreeTest,
+     OddNodeCapacityPreservesAllKeysAcrossInternalSplits) {
+    //Assign
+    query::BTree<3> values;
+
+    //Act
+    for (int key = 24; key >= 1; --key)
+        values.insert(key);
+
+    //Assert
+    for (unsigned rank = 1; rank <= 24; ++rank) {
+        SCOPED_TRACE(rank);
+        EXPECT_EQ(values.min_i(rank), static_cast<int>(rank));
+        EXPECT_EQ(values.count_less_than_elem(static_cast<int>(rank)), rank - 1);
+    }
+    EXPECT_EQ(values.query(4, 20), 16u);
+}
+
+TEST(BTreeTest,
+     MixedInsertionsMatchSortedKeysAtEveryStep) {
+    //Assign
+    query::BTree<4> values;
+    std::vector<int> expected;
+
+    //Act
+    // Multiplication by 37 permutes the 127 positions, filling different leaves.
+    for (int i = 0; i < 127; ++i) {
+        const int key = 2 * ((37 * i) % 127);
+        values.insert(key);
+        expected.insert(std::lower_bound(expected.begin(), expected.end(), key), key);
+
+        //Assert
+        for (unsigned index = 0; index < expected.size(); ++index) {
+            const int stored = expected[index];
+            ASSERT_EQ(values.min_i(index + 1), stored) << "insertion " << i;
+            ASSERT_EQ(values.count_less_than_elem(stored + 1), index + 1) << "key " << stored;
+        }
+        ASSERT_EQ(values.query(key - 1, key + 1), 1u);
+    }
+}
+
+TEST(BTreeTest,
+     MinIRejectsRanksBeyondRightmostChild) {
+    //Assign
+    query::BTree<2> values;
+    for (int key : {1, 2, 3, 4})
+        values.insert(key);
+
+    //Act
+    const auto last = values.min_i(4);
+    const auto missing = values.min_i(std::numeric_limits<unsigned>::max());
+
+    //Assert
+    EXPECT_EQ(last, 4);
+    EXPECT_EQ(missing, std::nullopt);
+}
+
+TEST(BTreeTest,
+     CopyConstructsAnEmptyTree) {
+    //Assign
+    const query::BTree<2> source;
+
+    //Act
+    const query::BTree<2> copy(source);
+
+    //Assert
+    EXPECT_EQ(copy.min_i(1), std::nullopt);
+    EXPECT_EQ(copy.query(-10, 10), 0u);
+}
+
+TEST(BTreeTest,
+     CopyPreservesRanksAndAllowsIndependentInsertions) {
+    //Assign
+    query::BTree<2> source;
+    for (int key = 10; key <= 150; key += 10)
+        source.insert(key);
+
+    //Act
+    query::BTree<2> copy(source);
+
+    //Assert
+    for (unsigned rank = 1; rank <= 15; ++rank) {
+        SCOPED_TRACE(rank);
+        const int key = static_cast<int>(10 * rank);
+        ASSERT_EQ(copy.min_i(rank), key);
+        EXPECT_EQ(copy.count_less_than_elem(key), rank - 1);
+    }
+    EXPECT_EQ(copy.min_i(16), std::nullopt);
+
+    //Act
+    source.insert(160);
+    copy.insert(5);
+    copy.insert(1);
+
+    //Assert
+    EXPECT_EQ(source.min_i(1), 10);
+    EXPECT_EQ(source.min_i(16), 160);
+    EXPECT_EQ(copy.min_i(1), 1);
+    EXPECT_EQ(copy.min_i(2), 5);
+    EXPECT_EQ(copy.min_i(17), 150);
+    EXPECT_EQ(copy.min_i(18), std::nullopt);
+    EXPECT_EQ(copy.query(0, 160), 17u);
+}
+
+TEST(BTreeTest,
+     CopyAssignmentReplacesKeysAndOutlivesSource) {
+    //Assign
+    query::BTree<2> destination;
+    for (int key : {90, 100, 110})
+        destination.insert(key);
+    {
+        query::BTree<2> source;
+        for (int key : {0, -5, 5})
+            source.insert(key);
+
+        //Act
+        auto& result = (destination = source);
+
+        //Assert
+        EXPECT_EQ(&result, &destination);
+    }
+
+    //Assert
+    EXPECT_EQ(destination.min_i(1), -5);
+    EXPECT_EQ(destination.min_i(2), 0);
+    EXPECT_EQ(destination.min_i(3), 5);
+    EXPECT_EQ(destination.min_i(4), std::nullopt);
+    EXPECT_EQ(destination.query(80, 110), 0u);
+}
+
+TEST(BTreeTest,
+     CopyAssignmentFromEmptyTreeClearsDestination) {
+    //Assign
+    const query::BTree<2> source;
+    query::BTree<2> destination;
+    destination.insert(42);
+
+    //Act
+    destination = source;
+
+    //Assert
+    EXPECT_EQ(destination.min_i(1), std::nullopt);
+    EXPECT_EQ(destination.count_less_than_elem(43), 0u);
+}
+
+TEST(BTreeTest,
+     SelfCopyAssignmentPreservesKeys) {
+    //Assign
+    query::BTree<2> values;
+    for (int key : {2, 1, 3})
+        values.insert(key);
+    const auto& alias = values;
+
+    //Act
+    values = alias;
+
+    //Assert
+    EXPECT_EQ(values.min_i(1), 1);
+    EXPECT_EQ(values.min_i(2), 2);
+    EXPECT_EQ(values.min_i(3), 3);
+    EXPECT_EQ(values.min_i(4), std::nullopt);
+}
+
+TEST(BTreeTest,
+     CopyWithDefaultCapacityPreservesWideNodes) {
+    //Assign
+    query::BTree<> source;
+    constexpr unsigned key_count = 100;
+    for (unsigned rank = 1; rank <= key_count; ++rank)
+        source.insert(static_cast<int>(rank));
+
+    //Act
+    const query::BTree<> copy(source);
+
+    //Assert
+    for (unsigned rank = 1; rank <= key_count; ++rank) {
+        SCOPED_TRACE(rank);
+        const int key = static_cast<int>(rank);
+        ASSERT_EQ(copy.min_i(rank), key);
+        EXPECT_EQ(copy.count_less_than_elem(key), rank - 1);
+    }
+    EXPECT_EQ(copy.min_i(key_count + 1), std::nullopt);
 }

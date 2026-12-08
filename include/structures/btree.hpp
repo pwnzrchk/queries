@@ -21,6 +21,20 @@ private:
         std::array<int, T> keys_{};
         std::array<std::unique_ptr<Node>, T + 1> kids_{};
         std::size_t subtree_size_{};
+
+        Node() = default;
+
+        Node(const Node& source)
+            : key_count_(source.key_count_),
+              subtree_size_(source.subtree_size_) {
+            std::copy_n(source.keys_.begin(), key_count_, keys_.begin());
+
+            if (source.kids_[0] == nullptr)
+                return;
+
+            for (std::size_t i = 0; i <= key_count_; ++i)
+                kids_[i] = std::make_unique<Node>(*source.kids_[i]);
+        }
     };
     using PathEntry = std::pair<Node*, std::size_t>;
 
@@ -227,6 +241,23 @@ private:
 
 
 public:
+    BTree() = default;
+
+    BTree(const BTree& source)
+        : root_(source.root_ ? std::make_unique<Node>(*source.root_) : nullptr) {}
+
+    BTree& operator=(const BTree& rhs) {
+        if (this != &rhs) {
+            BTree copy(rhs);
+            root_ = std::move(copy.root_);
+        }
+
+        return *this;
+    }
+
+    BTree(BTree&&) noexcept = default;
+    BTree& operator=(BTree&&) noexcept = default;
+
     void insert(const int key) {
         if (root_ == nullptr) {
             root_ = std::make_unique<Node>();

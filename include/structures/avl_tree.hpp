@@ -33,6 +33,7 @@ private:
                 unsigned height);
 
         AVLnode(int key);
+        AVLnode(const AVLnode& source);
         ~AVLnode() = default;
     };
 
@@ -63,6 +64,11 @@ private:
 public:
     AVLtree()
         : AVLtree(nullptr) {}
+
+    AVLtree(const AVLtree& source);
+    AVLtree& operator=(const AVLtree& rhs);
+    AVLtree(AVLtree&&) noexcept = default;
+    AVLtree& operator=(AVLtree&&) noexcept = default;
 
     void insert(int key);
     unsigned query(const int& l,
@@ -102,8 +108,27 @@ inline AVLtree::AVLnode::AVLnode(int key,
 inline AVLtree::AVLnode::AVLnode(int key)
     : AVLnode(key, 1, 1) {}
 
+inline AVLtree::AVLnode::AVLnode(const AVLnode& source)
+    : key_(source.key_),
+      height_(source.height_),
+      subtree_size_(source.subtree_size_),
+      left_(source.left_ ? std::make_unique<AVLnode>(*source.left_) : nullptr),
+      right_(source.right_ ? std::make_unique<AVLnode>(*source.right_) : nullptr) {}
+
 inline AVLtree::AVLtree(std::unique_ptr<AVLnode> root)
     : root_(std::move(root)) {}
+
+inline AVLtree::AVLtree(const AVLtree& source)
+    : root_(source.root_ ? std::make_unique<AVLnode>(*source.root_) : nullptr) {}
+
+inline AVLtree& AVLtree::operator=(const AVLtree& rhs) {
+    if (this != &rhs) {
+        AVLtree copy(rhs);
+        root_ = std::move(copy.root_);
+    }
+
+    return *this;
+}
 
 inline int AVLtree::height(const AVLnode* node) const {
     if (node == nullptr)
