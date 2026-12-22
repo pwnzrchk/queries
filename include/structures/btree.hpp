@@ -137,10 +137,10 @@ private:
         return prepared;
     }
 
-    Split split_full_leaf(Node& node,
+    static int split_keys(Node& node,
+                          Node& right,
                           std::size_t index,
-                          int key,
-                          std::unique_ptr<Node> right) {
+                          int key) {
         auto begin = node.keys_.begin();
         auto end = begin + T;
         auto pos = begin + index;
@@ -159,12 +159,22 @@ private:
         std::copy(merged_begin, middle, node.keys_.begin());
         node.key_count_ = mid;
 
-        std::copy(middle + 1, merged_end, right->keys_.begin());
-        right->key_count_ = T - mid;
+        std::copy(middle + 1, merged_end, right.keys_.begin());
+        right.key_count_ = T - mid;
+
+        return *middle;
+    }
+
+    Split split_full_leaf(Node& node,
+                          std::size_t index,
+                          int key,
+                          std::unique_ptr<Node> right) {
+        auto promoted = split_keys(node, *right, index, key);
+
         node.subtree_size_ = node.key_count_;
         right->subtree_size_ = right->key_count_;
 
-        return {*middle, std::move(right)};
+        return {promoted, std::move(right)};
     }
 
     void grow_root(Split& split,
@@ -201,13 +211,7 @@ private:
                               std::size_t i,
                               Split& child_split,
                               std::unique_ptr<Node> right) {
-        std::array<int, T + 1> merged_keys{};
         std::array<std::unique_ptr<Node>, T + 2> merged_kids{};
-
-        auto keys_end = std::copy(parent.keys_.begin(), parent.keys_.end(), merged_keys.begin());
-        auto key_pos = merged_keys.begin() + i;
-        std::move_backward(key_pos, keys_end, keys_end + 1);
-        *key_pos = child_split.promoted_key;
 
         auto kids_end = std::move(parent.kids_.begin(), parent.kids_.end(), merged_kids.begin());
         auto kid_pos = merged_kids.begin() + i + 1;
@@ -219,17 +223,12 @@ private:
         std::move(merged_kids.begin(), kids_middle, parent.kids_.begin());
         std::move(kids_middle, merged_kids.end(), right->kids_.begin());
 
-        auto keys_middle = merged_keys.begin() + mid;
-        std::copy(merged_keys.begin(), keys_middle, parent.keys_.begin());
-        std::copy(keys_middle + 1, merged_keys.end(), right->keys_.begin());
-
-        right->key_count_ = T - mid;
-        parent.key_count_ = mid;
+        auto promoted = split_keys(parent, *right, i, child_split.promoted_key);
 
         update_size(parent);
         update_size(*right);
 
-        return {*keys_middle, std::move(right)};
+        return {promoted, std::move(right)};
     }
 
     std::size_t size(const Node* node) const {
