@@ -10,8 +10,11 @@ void SetWrapper::insert(const int key) {
     return;
 }
 
-unsigned SetWrapper::query(const int& left,
-                           const int& right) const {
+void SetWrapper::erase(int key) {
+    keys_.erase(key);
+}
+
+unsigned SetWrapper::distance(int left, int right) const {
     if (left >= right)
         return 0;
     const auto start  = keys_.upper_bound(left);
@@ -19,14 +22,14 @@ unsigned SetWrapper::query(const int& left,
     return std::distance(start, finish);
 }
 
-std::optional<int> SetWrapper::min_i(const unsigned& ind) const {
+std::optional<int> SetWrapper::min_i(unsigned ind) const {
     if (keys_.size() < ind || ind == 0)
         return std::nullopt;
 
     return *std::next(keys_.cbegin(), ind - 1);
 }
 
-unsigned SetWrapper::count_less_than_elem(const int& elem) const {
+unsigned SetWrapper::count_less_than_elem(int elem) const {
     if (keys_.empty())
         return 0;
 

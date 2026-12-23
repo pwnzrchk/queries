@@ -22,6 +22,7 @@ if(BUILD_TREE_APP)
     add_executable(tree_app
         src/parser.cpp
         src/main.cpp
+        src/avl_tree.cpp
         src/vector.cpp
         src/setwrap.cpp
     )

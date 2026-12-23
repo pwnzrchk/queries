@@ -13,7 +13,7 @@ TEST(BTreeTest,
     const query::BTree<2> values;
 
     //Assert
-    EXPECT_EQ(values.query(-10, 10), 0u);
+    EXPECT_EQ(values.distance(-10, 10), 0u);
     EXPECT_EQ(values.count_less_than_elem(0), 0u);
     EXPECT_EQ(values.min_i(1u), std::nullopt);
 }
@@ -31,8 +31,8 @@ TEST(BTreeTest,
     values.insert(3);
 
     //Assert
-    EXPECT_EQ(values.query(1, 2), 1u);
-    EXPECT_EQ(values.query(2, 3), 1u);
+    EXPECT_EQ(values.distance(1, 2), 1u);
+    EXPECT_EQ(values.distance(2, 3), 1u);
 }
 
 TEST(BTreeTest,
@@ -46,11 +46,11 @@ TEST(BTreeTest,
     values.insert(largest);
 
     //Assert
-    EXPECT_EQ(values.query(smallest, -1), 0u);
-    EXPECT_EQ(values.query(0, largest - 1), 0u);
-    EXPECT_EQ(values.query(1, largest), 1u);
-    EXPECT_EQ(values.query(0, 0), 0u);
-    EXPECT_EQ(values.query(largest, smallest), 0u);
+    EXPECT_EQ(values.distance(smallest, -1), 0u);
+    EXPECT_EQ(values.distance(0, largest - 1), 0u);
+    EXPECT_EQ(values.distance(1, largest), 1u);
+    EXPECT_EQ(values.distance(0, 0), 0u);
+    EXPECT_EQ(values.distance(largest, smallest), 0u);
 }
 
 TEST(BTreeTest,
@@ -87,7 +87,7 @@ TEST(BTreeTest,
     //Assert
     EXPECT_EQ(values.min_i(2), 20);
     EXPECT_EQ(values.min_i(3), 40);
-    EXPECT_EQ(values.query(19, 39), 1u);
+    EXPECT_EQ(values.distance(19, 39), 1u);
 }
 
 TEST(BTreeTest,
@@ -121,7 +121,7 @@ TEST(BTreeTest,
         EXPECT_EQ(values.min_i(rank), static_cast<int>(rank));
         EXPECT_EQ(values.count_less_than_elem(static_cast<int>(rank)), rank - 1);
     }
-    EXPECT_EQ(values.query(4, 20), 16u);
+    EXPECT_EQ(values.distance(4, 20), 16u);
 }
 
 TEST(BTreeTest,
@@ -143,7 +143,7 @@ TEST(BTreeTest,
             ASSERT_EQ(values.min_i(index + 1), stored) << "insertion " << i;
             ASSERT_EQ(values.count_less_than_elem(stored + 1), index + 1) << "key " << stored;
         }
-        ASSERT_EQ(values.query(key - 1, key + 1), 1u);
+        ASSERT_EQ(values.distance(key - 1, key + 1), 1u);
     }
 }
 
@@ -173,7 +173,7 @@ TEST(BTreeTest,
 
     //Assert
     EXPECT_EQ(copy.min_i(1), std::nullopt);
-    EXPECT_EQ(copy.query(-10, 10), 0u);
+    EXPECT_EQ(copy.distance(-10, 10), 0u);
 }
 
 TEST(BTreeTest,
@@ -207,7 +207,7 @@ TEST(BTreeTest,
     EXPECT_EQ(copy.min_i(2), 5);
     EXPECT_EQ(copy.min_i(17), 150);
     EXPECT_EQ(copy.min_i(18), std::nullopt);
-    EXPECT_EQ(copy.query(0, 160), 17u);
+    EXPECT_EQ(copy.distance(0, 160), 17u);
 }
 
 TEST(BTreeTest,
@@ -233,7 +233,7 @@ TEST(BTreeTest,
     EXPECT_EQ(destination.min_i(2), 0);
     EXPECT_EQ(destination.min_i(3), 5);
     EXPECT_EQ(destination.min_i(4), std::nullopt);
-    EXPECT_EQ(destination.query(80, 110), 0u);
+    EXPECT_EQ(destination.distance(80, 110), 0u);
 }
 
 TEST(BTreeTest,
@@ -288,4 +288,85 @@ TEST(BTreeTest,
         EXPECT_EQ(copy.count_less_than_elem(key), rank - 1);
     }
     EXPECT_EQ(copy.min_i(key_count + 1), std::nullopt);
+}
+
+TEST(BTreeTest,
+     EraseBorrowsFromLeftSibling) {
+    //Assign
+    query::BTree<2> values;
+    for (int key : {2, 3, 4, 1})
+        values.insert(key);
+
+    //Act
+    values.erase(4);
+
+    //Assert
+    EXPECT_EQ(values.min_i(1), 1);
+    EXPECT_EQ(values.min_i(2), 2);
+    EXPECT_EQ(values.min_i(3), 3);
+    EXPECT_EQ(values.count_less_than_elem(4), 3u);
+}
+
+TEST(BTreeTest,
+     EraseBorrowsFromRightSibling) {
+    //Assign
+    query::BTree<2> values;
+    for (int key : {1, 2, 3, 4})
+        values.insert(key);
+
+    //Act
+    values.erase(1);
+
+    //Assert
+    EXPECT_EQ(values.min_i(1), 2);
+    EXPECT_EQ(values.min_i(2), 3);
+    EXPECT_EQ(values.min_i(3), 4);
+    EXPECT_EQ(values.distance(1, 4), 3u);
+}
+
+TEST(BTreeTest,
+     EraseInternalKeyMergesLevelsAndAllowsNewSplits) {
+    //Assign
+    query::BTree<2> values;
+    for (int key = 1; key <= 7; ++key)
+        values.insert(key);
+
+    //Act
+    values.erase(4);
+    values.erase(4);
+    values.erase(0);
+
+    //Assert
+    EXPECT_EQ(values.min_i(4), 5);
+    EXPECT_EQ(values.count_less_than_elem(7), 5u);
+    values.insert(4);
+    for (unsigned rank = 1; rank <= 7; ++rank)
+        EXPECT_EQ(values.min_i(rank), static_cast<int>(rank));
+}
+
+TEST(BTreeTest,
+     EraseFromOddCapacityTreeMatchesSortedKeysAfterEachMerge) {
+    //Assign
+    query::BTree<3> values;
+    std::vector<int> expected;
+    for (int key = 0; key < 127; ++key) {
+        values.insert(key);
+        expected.push_back(key);
+    }
+
+    //Act
+    for (int step = 0; step < 127; ++step) {
+        const int key = (37 * step) % 127;
+        SCOPED_TRACE(key);
+        values.erase(key);
+        expected.erase(std::lower_bound(expected.begin(), expected.end(), key));
+
+        //Assert
+        for (unsigned i = 0; i < expected.size(); ++i) {
+            ASSERT_EQ(values.min_i(i + 1), expected[i]);
+            ASSERT_EQ(values.count_less_than_elem(expected[i]), i);
+        }
+        ASSERT_EQ(values.min_i(expected.size() + 1), std::nullopt);
+        ASSERT_EQ(values.distance(-1, 126), expected.size());
+    }
 }

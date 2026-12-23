@@ -46,7 +46,7 @@ Measure select_measurement(std::string_view name) {
     return nullptr;
 }
 
-struct Options {
+struct Options final {
     Measure measure;
     std::size_t setup_count;
     bool print_answers;

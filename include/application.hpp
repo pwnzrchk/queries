@@ -12,20 +12,20 @@
 
 namespace utils {
 
-struct Insert {
+struct Insert final {
     int key;
 };
 
-struct Query {
+struct Query final {
     int left;
     int right;
 };
 
-struct MinI {
+struct MinI final {
     int ind;
 };
 
-struct NumberLess {
+struct NumberLess final {
     int elem;
 };
 
@@ -38,7 +38,7 @@ std::optional<std::vector<Commands>> parse(std::istream& input,
 
 }
 
-template <typename StructT> class Application {
+template <typename StructT> class Application final {
 private:
     StructT structure_;
     std::vector<std::optional<int>> answers_;
@@ -61,7 +61,7 @@ public:
             if constexpr (std::is_same_v<T, Insert>)
                 structure_.insert(command.key);
             else if constexpr (std::is_same_v<T, Query>)
-                answers_.push_back(static_cast<int>(structure_.query(command.left, command.right)));
+                answers_.push_back(static_cast<int>(structure_.distance(command.left, command.right)));
             else if constexpr (std::is_same_v<T, MinI>)
                 answers_.push_back(structure_.min_i(command.ind));
             else if constexpr (std::is_same_v<T, NumberLess>)

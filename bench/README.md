@@ -52,7 +52,7 @@ The table shows worst-case time complexity for a set of size `n`.
 | `insert(x)` | O(n) | O(log n) | O(log n) | O(log n) |
 | `count_less_than_elem(x)` | O(log n) | O(n)  | O(log n) | O(log n) |
 | `min_i(i)` (1-based) | O(1) | O(n) | O(log n)  | O(log n) |
-| `query(l, r)` | O(log n) | O(n) | O(log n) | O(log n) |
+| `distance(l, r)` | O(log n) | O(n) | O(log n) | O(log n) |
 
 - **Insertion order.** The sorted vector benefits most from ascending input
   because each new key goes at the end. Random insertions shift part of the

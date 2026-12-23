@@ -10,13 +10,13 @@
 
 namespace query {
 
-template <std::size_t T = 32> class BTree {
+template <std::size_t T = 32> class BTree final {
 private:
     static_assert(T >= 2,
                   "BTree minimum degree must be >= 2");
 
 
-    struct Node {
+    struct Node final {
         std::size_t key_count_{};
         std::array<int, T> keys_{};
         std::array<std::unique_ptr<Node>, T + 1> kids_{};
@@ -38,12 +38,12 @@ private:
     };
     using PathEntry = std::pair<Node*, std::size_t>;
 
-    struct Split {
+    struct Split final {
         int promoted_key;
         std::unique_ptr<Node> right;
     };
 
-    struct InsertLocation {
+    struct InsertLocation final {
         Node* leaf{};
         std::size_t index{};
         std::vector<PathEntry> path;
@@ -85,7 +85,7 @@ private:
 
     static void insert_into_nonfull_leaf(Node& node,
                                          std::size_t index,
-                                         const int& key) {
+                                         int key) {
         auto begin = node.keys_.begin();
         auto end = begin + node.key_count_;
         auto pos = begin + index;
@@ -231,6 +231,114 @@ private:
         return {promoted, std::move(right)};
     }
 
+    static void borrow_from_left(Node& parent,
+                                 std::size_t i) {
+        Node& child = *parent.kids_[i];
+        Node& left = *parent.kids_[i - 1];
+        const auto count = child.key_count_;
+
+        std::move_backward(child.keys_.begin(), child.keys_.begin() + count,
+                           child.keys_.begin() + count + 1);
+        std::move_backward(child.kids_.begin(), child.kids_.begin() + count + 1,
+                           child.kids_.begin() + count + 2);
+
+        child.keys_[0] = parent.keys_[i - 1];
+        child.kids_[0] = std::move(left.kids_[left.key_count_]);
+
+        parent.keys_[i - 1] = left.keys_[left.key_count_ - 1];
+        --left.key_count_;
+        ++child.key_count_;
+
+        update_size(left);
+        update_size(child);
+    }
+
+    static void borrow_from_right(Node& parent,
+                                  std::size_t i) {
+        Node& child = *parent.kids_[i];
+        Node& right = *parent.kids_[i + 1];
+
+        child.keys_[child.key_count_] = parent.keys_[i];
+        ++child.key_count_;
+        child.kids_[child.key_count_] = std::move(right.kids_[0]);
+        parent.keys_[i] = right.keys_[0];
+
+        std::move(right.keys_.begin() + 1, right.keys_.begin() + right.key_count_,
+                  right.keys_.begin());
+        std::move(right.kids_.begin() + 1, right.kids_.begin() + right.key_count_ + 1,
+                  right.kids_.begin());
+        --right.key_count_;
+
+        update_size(right);
+        update_size(child);
+    }
+
+    static void merge_children(Node& parent, std::size_t i) {
+        Node& left = *parent.kids_[i];
+        auto right = std::move(parent.kids_[i + 1]);
+        left.keys_[left.key_count_] = parent.keys_[i];
+        const auto offset = left.key_count_ + 1;
+
+        std::copy_n(right->keys_.begin(), right->key_count_, left.keys_.begin() + offset);
+        std::move(right->kids_.begin(), right->kids_.begin() + right->key_count_ + 1,
+                  left.kids_.begin() + offset);
+
+        left.key_count_ = offset + right->key_count_;
+        update_size(left);
+
+        std::move(parent.keys_.begin() + i + 1, parent.keys_.begin() + parent.key_count_,
+                  parent.keys_.begin() + i);
+        std::move(parent.kids_.begin() + i + 2, parent.kids_.begin() + parent.key_count_ + 1,
+                  parent.kids_.begin() + i + 1);
+        --parent.key_count_;
+    }
+
+    static void fix_underflow(Node& parent, std::size_t i) {
+        constexpr auto min_keys = T / 2;
+        if (parent.kids_[i]->key_count_ >= min_keys)
+            return;
+
+        if (i > 0 && parent.kids_[i - 1]->key_count_ > min_keys)
+            borrow_from_left(parent, i);
+        else if (i < parent.key_count_ && parent.kids_[i + 1]->key_count_ > min_keys)
+            borrow_from_right(parent, i);
+        else
+            merge_children(parent, i > 0 ? i - 1 : i);
+    }
+
+    static bool erase_from_subtree(Node& node, int key) {
+        auto end = node.keys_.begin() + node.key_count_;
+        auto pos = std::lower_bound(node.keys_.begin(), end, key);
+
+        const bool found = pos != end && *pos == key;
+
+        if (!node.kids_[0]) {
+            if (!found)
+                return false;
+            std::move(pos + 1, end, pos);
+            --node.key_count_;
+            --node.subtree_size_;
+            return true;
+        }
+
+        std::size_t i = pos - node.keys_.begin();
+        if (found) {
+            ++i;
+            const Node* successor = node.kids_[i].get();
+            while (successor->kids_[0])
+                successor = successor->kids_[0].get();
+            key = successor->keys_[0];
+            *pos = key;
+        }
+
+        if (!erase_from_subtree(*node.kids_[i], key))
+            return false;
+
+        fix_underflow(node, i);
+        update_size(node);
+        return true;
+    }
+
     std::size_t size(const Node* node) const {
         if (node == nullptr)
             return 0;
@@ -301,8 +409,18 @@ public:
         }
     }
 
-    unsigned query(const int& left,
-                   const int& right) const {
+    void erase(int key) {
+        if (!root_ || !erase_from_subtree(*root_, key))
+            return;
+
+        if (root_->key_count_ == 0) {
+            auto old_root = std::move(root_);
+            root_ = std::move(old_root->kids_[0]);
+        }
+    }
+
+    // Counts keys in (left, right]
+    unsigned distance(int left, int right) const {
         if (left >= right)
             return 0;
 
@@ -311,7 +429,7 @@ public:
         return static_cast<unsigned>(right_rank - left_rank);
     }
 
-    std::optional<int> min_i(const unsigned& ind) const {
+    std::optional<int> min_i(unsigned ind) const {
         auto current = root_.get();
         if (ind == 0 || current == nullptr)
             return std::nullopt;
@@ -337,7 +455,7 @@ public:
         return std::nullopt;
     }
 
-    unsigned count_less_than_elem(const int& elem) const {
+    unsigned count_less_than_elem(int elem) const {
         return static_cast<unsigned>(rank_in_subtree(root_.get(), elem, false));
     }
 };

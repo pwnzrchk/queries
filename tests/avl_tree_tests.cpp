@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <initializer_list>
 #include <array>
 #include <limits>
 #include <optional>
@@ -13,7 +14,7 @@ TEST(AVLtreeTest,
     query::AVLtree values;
 
     //Assert
-    EXPECT_EQ(values.query(-10, 10), 0u);
+    EXPECT_EQ(values.distance(-10, 10), 0u);
     EXPECT_EQ(values.count_less_than_elem(0), 0u);
     EXPECT_EQ(values.min_i(1u), std::nullopt);
 }
@@ -63,12 +64,12 @@ TEST(AVLtreeTest,
     values.insert(30);
 
     //Assert
-    EXPECT_EQ(values.query(10, 20), 1u);
-    EXPECT_EQ(values.query(10, 19), 0u);
-    EXPECT_EQ(values.query(19, 20), 1u);
-    EXPECT_EQ(values.query(11, 29), 1u);
-    EXPECT_EQ(values.query(20, 20), 0u);
-    EXPECT_EQ(values.query(20, 10), 0u);
+    EXPECT_EQ(values.distance(10, 20), 1u);
+    EXPECT_EQ(values.distance(10, 19), 0u);
+    EXPECT_EQ(values.distance(19, 20), 1u);
+    EXPECT_EQ(values.distance(11, 29), 1u);
+    EXPECT_EQ(values.distance(20, 20), 0u);
+    EXPECT_EQ(values.distance(20, 10), 0u);
 }
 
 TEST(AVLtreeTest,
@@ -82,14 +83,14 @@ TEST(AVLtreeTest,
     values.insert(largest - 1);
 
     //Act
-    const unsigned count_before_insert = values.query(largest - 1, largest);
+    const unsigned count_before_insert = values.distance(largest - 1, largest);
     values.insert(largest);
 
     //Assert
     EXPECT_EQ(count_before_insert, 0u);
-    EXPECT_EQ(values.query(largest - 1, largest), 1u);
-    EXPECT_EQ(values.query(smallest, largest), 3u);
-    EXPECT_EQ(values.query(largest, largest), 0u);
+    EXPECT_EQ(values.distance(largest - 1, largest), 1u);
+    EXPECT_EQ(values.distance(smallest, largest), 3u);
+    EXPECT_EQ(values.distance(largest, largest), 0u);
     EXPECT_EQ(values.count_less_than_elem(smallest), 0u);
     EXPECT_EQ(values.count_less_than_elem(largest), 3u);
     EXPECT_EQ(values.min_i(1u), std::optional<int>{smallest});
@@ -119,7 +120,7 @@ TEST(AVLtreeTest,
         EXPECT_EQ(values.min_i(2u), std::optional<int>{20});
         EXPECT_EQ(values.min_i(3u), std::optional<int>{30});
         EXPECT_EQ(values.count_less_than_elem(30), 2u);
-        EXPECT_EQ(values.query(10, 30), 2u);
+        EXPECT_EQ(values.distance(10, 30), 2u);
     }
 }
 
@@ -136,7 +137,7 @@ TEST(AVLtreeTest,
     //Assert
     EXPECT_EQ(values.min_i(4), 30);
     EXPECT_EQ(values.count_less_than_elem(40), 4u);
-    EXPECT_EQ(values.query(20, 50), 3u);
+    EXPECT_EQ(values.distance(20, 50), 3u);
 }
 
 TEST(AVLtreeTest,
@@ -152,7 +153,7 @@ TEST(AVLtreeTest,
     //Assert
     EXPECT_EQ(values.min_i(3), 30);
     EXPECT_EQ(values.count_less_than_elem(40), 3u);
-    EXPECT_EQ(values.query(10, 40), 3u);
+    EXPECT_EQ(values.distance(10, 40), 3u);
 }
 
 TEST(AVLtreeTest,
@@ -187,9 +188,9 @@ TEST(AVLtreeTest,
 
     //Assert
     EXPECT_EQ(destination.min_i(2), 3);
-    EXPECT_EQ(destination.query(0, 100), 3u);
-    EXPECT_EQ(source.query(6, 7), 1u);
-    EXPECT_EQ(destination.query(6, 7), 0u);
+    EXPECT_EQ(destination.distance(0, 100), 3u);
+    EXPECT_EQ(source.distance(6, 7), 1u);
+    EXPECT_EQ(destination.distance(6, 7), 0u);
 }
 
 TEST(AVLtreeTest,
@@ -202,7 +203,7 @@ TEST(AVLtreeTest,
 
     //Assert
     EXPECT_EQ(copy.min_i(1), std::nullopt);
-    EXPECT_EQ(copy.query(-10, 10), 0u);
+    EXPECT_EQ(copy.distance(-10, 10), 0u);
 }
 
 TEST(AVLtreeTest,
@@ -236,7 +237,7 @@ TEST(AVLtreeTest,
     EXPECT_EQ(copy.min_i(2), 5);
     EXPECT_EQ(copy.min_i(9), 70);
     EXPECT_EQ(copy.min_i(10), std::nullopt);
-    EXPECT_EQ(copy.query(0, 80), 9u);
+    EXPECT_EQ(copy.distance(0, 80), 9u);
 }
 
 TEST(AVLtreeTest,
@@ -262,7 +263,7 @@ TEST(AVLtreeTest,
     EXPECT_EQ(destination.min_i(2), 0);
     EXPECT_EQ(destination.min_i(3), 5);
     EXPECT_EQ(destination.min_i(4), std::nullopt);
-    EXPECT_EQ(destination.query(80, 110), 0u);
+    EXPECT_EQ(destination.distance(80, 110), 0u);
 }
 
 TEST(AVLtreeTest,
@@ -312,5 +313,51 @@ TEST(AVLtreeTest,
     EXPECT_EQ(copy.min_i(1), 5);
     EXPECT_EQ(copy.min_i(5), 35);
     EXPECT_EQ(copy.count_less_than_elem(20), 2u);
-    EXPECT_EQ(copy.query(20, 35), 2u);
+    EXPECT_EQ(copy.distance(20, 35), 2u);
+}
+
+TEST(AVLtreeTest,
+     EraseRootPreservesSuccessorsRightChild) {
+    //Assign
+    query::AVLtree values;
+    for (int key : {40, 20, 70, 10, 30, 50, 80, 60})
+        values.insert(key);
+
+    //Act
+    values.erase(40);
+
+    //Assert
+    EXPECT_EQ(values.min_i(4), 50);
+    EXPECT_EQ(values.min_i(5), 60);
+    EXPECT_EQ(values.count_less_than_elem(70), 5u);
+    EXPECT_EQ(values.distance(0, 80), 7u);
+}
+
+TEST(AVLtreeTest,
+     ErasePreservesRanksAcrossSingleAndDoubleRotations) {
+    //Assign
+    const auto check = [](std::initializer_list<int> keys, int removed,
+                          std::initializer_list<int> expected) {
+        SCOPED_TRACE(::testing::PrintToString(keys));
+        query::AVLtree values;
+        for (int key : keys)
+            values.insert(key);
+
+        //Act
+        values.erase(removed);
+
+        //Assert
+        unsigned rank = 0;
+        for (int key : expected) {
+            EXPECT_EQ(values.count_less_than_elem(key), rank);
+            ++rank;
+            EXPECT_EQ(values.min_i(rank), key);
+        }
+        EXPECT_EQ(values.min_i(rank + 1), std::nullopt);
+    };
+
+    check({4, 2, 5, 1, 3}, 5, {1, 2, 3, 4});
+    check({2, 1, 4, 3, 5}, 1, {2, 3, 4, 5});
+    check({4, 2, 5, 3}, 5, {2, 3, 4});
+    check({2, 1, 4, 3}, 1, {2, 3, 4});
 }

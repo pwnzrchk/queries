@@ -17,7 +17,13 @@ void Vector::insert(const int key) {
         vector_.insert(it, key);
 }
 
-unsigned Vector::query(const int& l, const int& r) const {
+void Vector::erase(int key) {
+    auto it = std::lower_bound(vector_.begin(), vector_.end(), key);
+    if (it != vector_.end() && *it == key)
+        vector_.erase(it);
+}
+
+unsigned Vector::distance(int l, int r) const {
     if (vector_.empty() || l >= r)
         return 0;
 
@@ -35,13 +41,13 @@ unsigned Vector::query(const int& l, const int& r) const {
     return upper_bound - lower_bound;
 }
 
-std::optional<int> Vector::min_i(const unsigned& ind) const {
+std::optional<int> Vector::min_i(unsigned ind) const {
     if (ind <= 0 || vector_.size() < static_cast<size_t>(ind))
         return std::nullopt;
     return *(vector_.begin() + ind - 1);
 }
 
-unsigned Vector::count_less_than_elem(const int& elem) const {
+unsigned Vector::count_less_than_elem(int elem) const {
     if (vector_.empty())
         return 0;
 

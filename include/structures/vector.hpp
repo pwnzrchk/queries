@@ -7,16 +7,18 @@
 
 namespace query {
 
-class Vector {
+class Vector final {
 private:
     std::vector<int> vector_;
 
 public:
     void insert(const int key);
-    unsigned query(const int& l,
-                   const int& r) const;
-    std::optional<int> min_i(const unsigned& ind) const;
-    unsigned count_less_than_elem(const int& elem) const;
+    void erase(int key);
+
+    // Counts keys in (left, right]
+    unsigned distance(int left, int right) const;
+    std::optional<int> min_i(unsigned ind) const;
+    unsigned count_less_than_elem(int elem) const;
 
     void print() { std::println("{}", vector_); };
 };

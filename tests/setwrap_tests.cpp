@@ -11,7 +11,7 @@ TEST(SetWrapperTest,
     query::SetWrapper values;
 
     //Assert
-    EXPECT_EQ(values.query(-10, 10), 0u);
+    EXPECT_EQ(values.distance(-10, 10), 0u);
     EXPECT_EQ(values.count_less_than_elem(0), 0u);
     EXPECT_EQ(values.min_i(1u), std::nullopt);
 }
@@ -44,8 +44,8 @@ TEST(SetWrapperTest, QueryExcludesLeftAndIncludesRight) {
     values.insert(10);
 
     //Assert
-    EXPECT_EQ(values.query(2, 8), 2u);
-    EXPECT_EQ(values.query(5, 8), 1u);
+    EXPECT_EQ(values.distance(2, 8), 2u);
+    EXPECT_EQ(values.distance(5, 8), 1u);
 }
 
 TEST(SetWrapperTest, QueryHandlesMissingAndInvalidBounds) {
@@ -56,12 +56,12 @@ TEST(SetWrapperTest, QueryHandlesMissingAndInvalidBounds) {
     values.insert(8);
 
     //Assert
-    EXPECT_EQ(values.query(3, 7), 1u);
-    EXPECT_EQ(values.query(-5, 1), 0u);
-    EXPECT_EQ(values.query(9, 12), 0u);
-    EXPECT_EQ(values.query(-5, 10), 3u);
-    EXPECT_EQ(values.query(2, 2), 0u);
-    EXPECT_EQ(values.query(8, 2), 0u);
+    EXPECT_EQ(values.distance(3, 7), 1u);
+    EXPECT_EQ(values.distance(-5, 1), 0u);
+    EXPECT_EQ(values.distance(9, 12), 0u);
+    EXPECT_EQ(values.distance(-5, 10), 3u);
+    EXPECT_EQ(values.distance(2, 2), 0u);
+    EXPECT_EQ(values.distance(8, 2), 0u);
 }
 
 TEST(SetWrapperTest, MinIRejectsInvalidIndices) {
@@ -104,7 +104,7 @@ TEST(SetWrapperTest, HandlesExtremeIntegerKeys) {
     values.insert(0);
 
     //Assert
-    EXPECT_EQ(values.query(smallest, largest), 2u);
+    EXPECT_EQ(values.distance(smallest, largest), 2u);
     EXPECT_EQ(values.count_less_than_elem(smallest), 0u);
     EXPECT_EQ(values.count_less_than_elem(largest), 2u);
     EXPECT_EQ(values.min_i(1u), std::optional<int>{smallest});

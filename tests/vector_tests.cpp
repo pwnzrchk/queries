@@ -11,7 +11,7 @@ TEST(VectorTest,
     query::Vector values;
 
     //Assert
-    EXPECT_EQ(values.query(-10, 10), 0);
+    EXPECT_EQ(values.distance(-10, 10), 0);
     EXPECT_EQ(values.count_less_than_elem(0), 0);
     EXPECT_EQ(values.min_i(1), std::nullopt);
 }
@@ -43,7 +43,7 @@ TEST(VectorTest,
     values.insert(8);
 
     //Act
-    const int count = values.query(2, 8);
+    const int count = values.distance(2, 8);
 
     //Assert
     EXPECT_EQ(count, 2);
@@ -58,12 +58,12 @@ TEST(VectorTest,
     values.insert(8);
 
     //Assert
-    EXPECT_EQ(values.query(3, 7), 1);
-    EXPECT_EQ(values.query(-5, 1), 0);
-    EXPECT_EQ(values.query(9, 12), 0);
-    EXPECT_EQ(values.query(-5, 10), 3);
-    EXPECT_EQ(values.query(2, 2), 0);
-    EXPECT_EQ(values.query(8, 2), 0);
+    EXPECT_EQ(values.distance(3, 7), 1);
+    EXPECT_EQ(values.distance(-5, 1), 0);
+    EXPECT_EQ(values.distance(9, 12), 0);
+    EXPECT_EQ(values.distance(-5, 10), 3);
+    EXPECT_EQ(values.distance(2, 2), 0);
+    EXPECT_EQ(values.distance(8, 2), 0);
 }
 
 TEST(VectorTest,
@@ -109,7 +109,7 @@ TEST(VectorTest,
     values.insert(0);
 
     //Assert
-    EXPECT_EQ(values.query(smallest, largest), 2);
+    EXPECT_EQ(values.distance(smallest, largest), 2);
     EXPECT_EQ(values.count_less_than_elem(smallest), 0);
     EXPECT_EQ(values.count_less_than_elem(largest), 2);
     EXPECT_EQ(values.min_i(1), std::optional<int>{smallest});
